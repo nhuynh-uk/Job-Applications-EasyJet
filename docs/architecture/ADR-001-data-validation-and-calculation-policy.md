@@ -7,10 +7,13 @@ Accepted for implementation.
 ## Context
 
 The supplied event file is a read-only JSON export from a legacy operational
-system. The supplied contract describes `eventId` as a unique identifier,
-flight numbers as reused across days, and event times as airport-local
-date-times without offsets. It says nothing about repeated records, so handling
-them is an implementation decision recorded here.
+system, "representative of a remote event stream". The original assignment brief
+states that repeated records with the same `eventId` represent the same event;
+the exercise repository later stopped listing the data's quirks (its contract
+now describes `eventId` only as a unique identifier), so they have to be found
+in the data. Flight numbers are reused across days, and event times are
+airport-local date-times without offsets. The handling of each quirk is recorded
+here, together with the evidence for it.
 
 Inspection of `data/turn-events.json`, confirmed by the typed loader and tests,
 found:
