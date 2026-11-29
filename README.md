@@ -17,7 +17,7 @@ network-wide, with Amsterdam at 100.0% and Luton at 46.4%.
 
 | Tool | Version | Notes |
 |---|---|---|
-| JDK | 25 | e.g. `brew install --cask temurin@25`, or SDKMAN `sdk install java 25-tem`. Gradle does not download a JDK for you. |
+| JDK | 17 or newer | Any JDK that can run Gradle. The build needs Java 25; if it is not installed, Gradle downloads it automatically on the first build (needs internet access once). |
 | Node.js | 22+ | Only for the supplied frontend. |
 
 The Gradle wrapper (`./gradlew`, or `gradlew.bat` on Windows) downloads Gradle itself.
@@ -36,7 +36,9 @@ curl "http://localhost:8080/api/airports/performance?from=2026-08-03&to=2026-08-
 curl "http://localhost:8080/api/airports/LGW/performance?from=2026-08-03&to=2026-08-09"
 ```
 
-If port 8080 is busy: `SERVER_PORT=8081 ./gradlew bootRun`.
+Run it from the repository root: the data files are read from `data/` relative to the working
+directory (override with `APP_DATA_EVENTS_PATH` and `APP_DATA_SLAS_PATH`). If port 8080 is busy:
+`SERVER_PORT=8081 ./gradlew bootRun`, and point `VITE_API_BASE_URL` below at the same port.
 
 ### Run the dashboard against it
 
@@ -49,7 +51,9 @@ printf 'VITE_USE_MOCK_API=false\nVITE_API_BASE_URL=http://localhost:8080\n' > .e
 npm run dev
 ```
 
-Open <http://localhost:5173>. `frontend/.env.local` is git-ignored. More detail, including
+Open <http://localhost:5173>. `frontend/.env.local` is git-ignored. The backend only accepts browser
+requests from `http://localhost:5173`; if Vite starts on another port (it moves to 5174 when 5173 is
+busy), restart the backend with `APP_CORS_ALLOWED_ORIGINS=http://localhost:5174`. More detail, including
 how to run the frontend checks, is in [docs/FRONTEND_INTEGRATION.md](docs/FRONTEND_INTEGRATION.md).
 
 ### Dev Container (VS Code)

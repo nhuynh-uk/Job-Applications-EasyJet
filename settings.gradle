@@ -1,1 +1,8 @@
+plugins {
+	// Lets Gradle download the Java 25 toolchain declared in build.gradle when the
+	// machine does not already have one, so a fresh clone builds with any JDK able to
+	// run Gradle (Java 17+).
+	id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 rootProject.name = 'easyjet-aircraft-turn-performance-backend'
