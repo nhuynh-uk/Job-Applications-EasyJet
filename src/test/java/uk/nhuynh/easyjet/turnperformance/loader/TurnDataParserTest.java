@@ -95,6 +95,21 @@ class TurnDataParserTest {
 	}
 
 	@Test
+	void shouldReportRepeatedEventIdsWithoutAlteringInput() {
+		TurnEvent first = new TurnEvent(
+			"evt-001", "EZY8101", "LGW", EventType.aircraftArrival, EventState.COMPLETED,
+			LocalDateTime.of(2026, 8, 3, 6, 2));
+		TurnEvent second = new TurnEvent(
+			"evt-002", "EZY8101", "LGW", EventType.aircraftUnloading, EventState.STARTED,
+			LocalDateTime.of(2026, 8, 3, 6, 4));
+		List<TurnEvent> raw = List.of(second, first, second, first, second);
+
+		assertThat(parser.repeatedEventIds(raw)).containsExactly("evt-002", "evt-001");
+		assertThat(parser.repeatedEventIds(List.of(first, second))).isEmpty();
+		assertThat(raw).hasSize(5);
+	}
+
+	@Test
 	void shouldFailWhenDuplicateEventIdHasConflictingValues() {
 		TurnEvent original = new TurnEvent(
 			"evt-001",
@@ -149,6 +164,73 @@ class TurnDataParserTest {
 		assertThatThrownBy(() -> parser.parseAirportSlas(slasFile))
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("Duplicate SLA row found for airport code 'LGW'");
+	}
+
+	@Test
+	void shouldFailRatherThanSkipMalformedSlaRow() throws IOException {
+		Path slasFile = tempDir.resolve("airport-slas.md");
+		Files.writeString(slasFile, """
+			| Airport | Airport code | Target turn time |
+			|---|---|---:|
+			| London Gatwick | `LGW` | 40 minutes |
+			| London Luton | `LTN` | thirty-five minutes |
+			""");
+
+		assertThatThrownBy(() -> parser.parseAirportSlas(slasFile))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("Unrecognised SLA table row")
+			.hasMessageContaining("thirty-five minutes");
+	}
+
+	@Test
+	void shouldFailWhenSlaTargetIsNotPositive() throws IOException {
+		Path slasFile = tempDir.resolve("airport-slas.md");
+		Files.writeString(slasFile, """
+			| Airport | Airport code | Target turn time |
+			|---|---|---:|
+			| London Gatwick | `LGW` | 0 minutes |
+			""");
+
+		assertThatThrownBy(() -> parser.parseAirportSlas(slasFile))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("must be positive");
+	}
+
+	@Test
+	void shouldIgnoreProseAndDividerLinesAroundTheSlaTable() throws IOException {
+		Path slasFile = tempDir.resolve("airport-slas.md");
+		Files.writeString(slasFile, """
+			# Airport turn SLAs
+
+			The target is the maximum total turn time.
+
+			| Airport | Airport code | Target turn time |
+			|:---|---|---:|
+			| London Gatwick | `LGW` | 40 minutes |
+			""");
+
+		assertThat(parser.parseAirportSlas(slasFile)).containsOnlyKeys("LGW");
+	}
+
+	@Test
+	void shouldRejectTimestampsWithTimezoneOffsetsRatherThanConvertingThem() throws IOException {
+		Path invalid = tempDir.resolve("offset.json");
+		Files.writeString(invalid, """
+			[
+			  {
+			    "eventId": "evt-1",
+			    "flightNumber": "EZY1234",
+			    "airportCode": "LGW",
+			    "eventType": "aircraftArrival",
+			    "state": "COMPLETED",
+			    "eventDateTime": "2026-08-03T06:02:00Z"
+			  }
+			]
+			""");
+
+		assertThatThrownBy(() -> parser.parseTurnEvents(invalid))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("Failed to parse turn event 'evt-1'");
 	}
 
 	@Test

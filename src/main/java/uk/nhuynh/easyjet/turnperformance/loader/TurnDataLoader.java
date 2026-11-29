@@ -45,6 +45,16 @@ public class TurnDataLoader {
 			Map<String, AirportSla> slas = turnDataParser.parseAirportSlas(slasPath);
 			List<TurnEvent> parsedEvents = turnDataParser.parseTurnEvents(eventsPath);
 			List<TurnEvent> deduplicatedEvents = turnDataParser.deduplicateByEventId(parsedEvents);
+			List<String> repeatedEventIds = turnDataParser.repeatedEventIds(parsedEvents);
+			if (!repeatedEventIds.isEmpty()) {
+				log.warn(
+					"Collapsed {} identical repeated event records covering {} eventIds (source file unchanged). "
+						+ "First eventIds: {}",
+					parsedEvents.size() - deduplicatedEvents.size(),
+					repeatedEventIds.size(),
+					repeatedEventIds.stream().limit(10).toList()
+				);
+			}
 			turnLifecycleValidator.validate(deduplicatedEvents, slas.keySet());
 
 			this.loadedTurnData = new LoadedTurnData(slas, deduplicatedEvents);
