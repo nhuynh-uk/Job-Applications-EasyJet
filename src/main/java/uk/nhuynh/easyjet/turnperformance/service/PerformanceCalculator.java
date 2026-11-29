@@ -50,7 +50,7 @@ public class PerformanceCalculator {
 	/**
 	 * @param turns turns of any airport and date; those not at {@code airportCode} or outside
 	 *              the inclusive range are ignored
-	 * @throws IllegalArgumentException if {@code from} is after {@code to}
+	 * @throws InvalidDateRangeException if a bound is missing or {@code from} is after {@code to}
 	 */
 	public AirportPerformance calculateAirport(
 		String airportCode,
@@ -59,7 +59,7 @@ public class PerformanceCalculator {
 		LocalDate from,
 		LocalDate to
 	) {
-		requireValidRange(from, to);
+		InvalidDateRangeException.requireOrdered(from, to);
 		List<Turn> inScope = turns.stream()
 			.filter(turn -> turn.airportCode().equals(airportCode))
 			.filter(turn -> !turn.arrivalDate().isBefore(from) && !turn.arrivalDate().isAfter(to))
@@ -105,7 +105,7 @@ public class PerformanceCalculator {
 		LocalDate from,
 		LocalDate to
 	) {
-		requireValidRange(from, to);
+		InvalidDateRangeException.requireOrdered(from, to);
 		List<AirportPerformance> results = new ArrayList<>();
 		turns.stream()
 			.map(Turn::airportCode)
@@ -140,15 +140,6 @@ public class PerformanceCalculator {
 
 	private static BigDecimal minutes(Duration duration) {
 		return BigDecimal.valueOf(duration.toSeconds()).divide(SECONDS_PER_MINUTE, SCALE, RoundingMode.HALF_UP);
-	}
-
-	private static void requireValidRange(LocalDate from, LocalDate to) {
-		if (from == null || to == null) {
-			throw new IllegalArgumentException("from and to are required");
-		}
-		if (from.isAfter(to)) {
-			throw new IllegalArgumentException("from (" + from + ") must not be after to (" + to + ")");
-		}
 	}
 
 	private record Aggregate(int count, int met, BigDecimal averageMinutes, BigDecimal compliancePercentage) {

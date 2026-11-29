@@ -244,15 +244,15 @@ class PerformanceCalculatorTest {
 	@Test
 	void rejectsMissingRangeBounds() {
 		assertThatThrownBy(() -> calculator.calculateAirport("LGW", 40, List.of(), null, AUG_9))
-			.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("required");
+			.isInstanceOf(InvalidDateRangeException.class).hasMessageContaining("required");
 		assertThatThrownBy(() -> calculator.calculatePortfolio(Map.of(), List.of(), AUG_3, null))
-			.isInstanceOf(IllegalArgumentException.class).hasMessageContaining("required");
+			.isInstanceOf(InvalidDateRangeException.class).hasMessageContaining("required");
 	}
 
 	@Test
 	void rejectsReversedRange() {
 		assertThatThrownBy(() -> calculator.calculateAirport("LGW", 40, List.of(), AUG_9, AUG_3))
-			.isInstanceOf(IllegalArgumentException.class)
+			.isInstanceOf(InvalidDateRangeException.class)
 			.hasMessageContaining("from");
 	}
 

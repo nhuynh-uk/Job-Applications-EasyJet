@@ -23,20 +23,6 @@ class TurnDataLoaderTest {
 	Path tempDir;
 
 	@Test
-	void shouldFailWhenDataRequestedBeforeStartupLoad() {
-		AppProperties appProperties = new AppProperties();
-		TurnDataLoader loader = new TurnDataLoader(
-			appProperties,
-			new TurnDataParser(new ObjectMapper()),
-			new TurnLifecycleValidator(TestTimeZones.ALL)
-		);
-
-		assertThatThrownBy(loader::getLoadedTurnData)
-			.isInstanceOf(IllegalStateException.class)
-			.hasMessageContaining("Turn data has not been loaded yet");
-	}
-
-	@Test
 	void shouldLoadSlasAndDeduplicatedEventsAtStartup() throws IOException {
 		Path slasFile = tempDir.resolve("airport-slas.md");
 		Files.writeString(slasFile, """
@@ -148,10 +134,11 @@ class TurnDataLoaderTest {
 			new TurnLifecycleValidator(TestTimeZones.ALL)
 		);
 
-		loader.loadAtStartup();
+		LoadedTurnData loaded = loader.load();
 
-		assertThat(loader.getLoadedTurnData().airportSlas()).containsKey("LGW");
-		assertThat(loader.getLoadedTurnData().events()).hasSize(10);
+		assertThat(loaded.airportSlas()).containsKey("LGW");
+		assertThat(loaded.events()).hasSize(10);
+		assertThat(loaded.rawEventCount()).isEqualTo(loaded.events().size() + loaded.collapsedDuplicateCount());
 	}
 
 	@Test
@@ -186,7 +173,7 @@ class TurnDataLoaderTest {
 			new TurnLifecycleValidator(TestTimeZones.ALL)
 		);
 
-		assertThatThrownBy(loader::loadAtStartup)
+		assertThatThrownBy(loader::load)
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("missing aircraftDeparture COMPLETED");
 	}

@@ -11,6 +11,8 @@ info:
       Durations are real elapsed time, correct across daylight-saving changes.
     - Calculated decimals are rounded to one decimal place (`HALF_UP`); SLA
       comparison uses the unrounded duration. See ADR-001.
+    - Every response carries an `X-Request-Id` header (a safe incoming value is reused),
+      which also appears in the logs and in problem documents.
     - Example values are illustrative and are **not** results for the supplied
       event file.
 servers:
@@ -39,6 +41,10 @@ paths:
                   targetTurnMinutes: 40
                 - airportCode: LTN
                   targetTurnMinutes: 35
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/airports/performance:
     get:
       tags: [Airports]
@@ -74,6 +80,10 @@ paths:
                         slaCompliancePercentage: 75.0
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/airports/{airportCode}/performance:
     get:
       tags: [Airports]
@@ -131,6 +141,10 @@ paths:
                         durationMinutes: 6
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '404':
           $ref: '#/components/responses/NotFound'
 components:
@@ -158,6 +172,24 @@ components:
       description: >
         A date is missing or malformed, `from` is after `to`, the range is longer than 366
         days, or a query parameter is repeated.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: >
+        API keys are configured (`app.security.api-keys`) and the request has no valid
+        `X-API-Key` header. Not returned in the default local configuration.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: The client exceeded its request rate; retry after the number of seconds in `Retry-After`.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
       content:
         application/problem+json:
           schema:
@@ -311,7 +343,7 @@ components:
           format: double
     Problem:
       type: object
-      description: RFC 9457 problem details (Spring `ProblemDetail`); finalised in Story 10.
+      description: RFC 9457 problem details. Every error response, including ones raised by the web container, uses this shape.
       properties:
         type:
           type: string
@@ -323,3 +355,7 @@ components:
           type: string
         instance:
           type: string
+          description: Request path the problem relates to.
+        requestId:
+          type: string
+          description: Same value as the X-Request-Id response header; quote it when reporting an issue.
