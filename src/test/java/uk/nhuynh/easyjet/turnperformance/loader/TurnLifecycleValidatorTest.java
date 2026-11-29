@@ -13,10 +13,11 @@ import org.junit.jupiter.api.Test;
 import uk.nhuynh.easyjet.turnperformance.domain.EventState;
 import uk.nhuynh.easyjet.turnperformance.domain.EventType;
 import uk.nhuynh.easyjet.turnperformance.domain.TurnEvent;
+import uk.nhuynh.easyjet.turnperformance.testsupport.TestTimeZones;
 
 class TurnLifecycleValidatorTest {
 
-	private final TurnLifecycleValidator validator = new TurnLifecycleValidator();
+	private final TurnLifecycleValidator validator = new TurnLifecycleValidator(TestTimeZones.ALL);
 
 	@Test
 	void acceptsEmptyEventList() {
@@ -45,6 +46,28 @@ class TurnLifecycleValidatorTest {
 			.isInstanceOf(IllegalStateException.class)
 			.hasMessageContaining("Invalid lifecycle for EZY1|LGW")
 			.hasMessageContaining("missing aircraftDeparture COMPLETED");
+	}
+
+	@Test
+	void rejectsAKnownAirportThatHasNoTimeZone() {
+		TurnLifecycleValidator withoutZones = new TurnLifecycleValidator(
+			uk.nhuynh.easyjet.turnperformance.domain.AirportTimeZones.of(java.util.Map.of()));
+
+		assertThatThrownBy(() -> withoutZones.validate(completeTurn("LGW"), Set.of("LGW")))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("No time zone configured for airport 'LGW'");
+	}
+
+	@Test
+	void rejectsATimestampThatIsAmbiguousInTheAirportsZone() {
+		List<TurnEvent> events = new ArrayList<>(completeTurn("LGW"));
+		TurnEvent first = events.getFirst();
+		events.set(0, new TurnEvent(first.eventId(), first.flightNumber(), first.airportCode(), first.eventType(),
+			first.state(), LocalDateTime.parse("2026-10-25T01:30:00")));
+
+		assertThatThrownBy(() -> validator.validate(events, Set.of("LGW")))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("Ambiguous timestamp");
 	}
 
 	private List<TurnEvent> completeTurn(String airport) {
