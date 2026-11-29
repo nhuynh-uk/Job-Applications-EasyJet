@@ -30,6 +30,8 @@ public class TurnDataParser {
 	private static final Pattern SLA_ROW_PATTERN =
 		Pattern.compile("^\\|\\s*[^|]+\\|\\s*`([A-Z]{3})`\\s*\\|\\s*(\\d+)\\s+minutes\\s*\\|\\s*$");
 
+	private static final Pattern TABLE_DIVIDER_PATTERN = Pattern.compile("^\\|[\\s:|-]+\\|?\\s*$");
+
 	private final ObjectMapper objectMapper;
 
 	public TurnDataParser(ObjectMapper objectMapper) {
@@ -48,10 +50,22 @@ public class TurnDataParser {
 		for (String line : lines) {
 			Matcher matcher = SLA_ROW_PATTERN.matcher(line);
 			if (!matcher.matches()) {
+				if (isUnrecognisedTableRow(line)) {
+					throw new IllegalStateException(
+						"Unrecognised SLA table row (expected '| name | `CODE` | N minutes |'): '" + line.trim()
+							+ "' in file: " + slasPath
+					);
+				}
 				continue;
 			}
 			String airportCode = matcher.group(1);
 			int targetTurnMinutes = Integer.parseInt(matcher.group(2));
+			if (targetTurnMinutes <= 0) {
+				throw new IllegalStateException(
+					"SLA target for airport code '" + airportCode + "' must be positive but was "
+						+ targetTurnMinutes + " in file: " + slasPath
+				);
+			}
 			AirportSla previous = slasByAirport.putIfAbsent(airportCode, new AirportSla(airportCode, targetTurnMinutes));
 			if (previous != null) {
 				throw new IllegalStateException(
@@ -123,6 +137,29 @@ public class TurnDataParser {
 			);
 		}
 		return List.copyOf(deduplicated.values());
+	}
+
+	/** A table row that is neither the header nor the divider, yet did not parse as an SLA row. */
+	private boolean isUnrecognisedTableRow(String line) {
+		String trimmed = line.trim();
+		return trimmed.startsWith("|")
+			&& !TABLE_DIVIDER_PATTERN.matcher(trimmed).matches()
+			&& !trimmed.toLowerCase(Locale.ROOT).contains("airport code");
+	}
+
+	/**
+	 * Event IDs that appear more than once, in first-seen order. Used to report
+	 * (not hide) repeated records that {@link #deduplicateByEventId} collapses.
+	 */
+	public List<String> repeatedEventIds(List<TurnEvent> events) {
+		Map<String, Integer> occurrences = new LinkedHashMap<>();
+		for (TurnEvent event : events) {
+			occurrences.merge(event.eventId(), 1, Integer::sum);
+		}
+		return occurrences.entrySet().stream()
+			.filter(entry -> entry.getValue() > 1)
+			.map(Map.Entry::getKey)
+			.toList();
 	}
 
 	private String requireNonBlank(String value, String fieldName, int rowIndex, Path eventsPath) {
