@@ -6,9 +6,9 @@ info:
     Read-only API over static aircraft turn events and airport SLA definitions.
 
     - `from` and `to` are inclusive local calendar dates (`YYYY-MM-DD`).
-    - A turn belongs to the local date of its completed `aircraftArrival` event.
-    - Timestamps are airport-local ISO date-times without an offset; no timezone
-      conversion is applied.
+    - A turn belongs to the airport-local date of its completed `aircraftArrival` event.
+    - Timestamps in responses are airport-local ISO date-times without an offset.
+      Durations are real elapsed time, correct across daylight-saving changes.
     - Calculated decimals are rounded to one decimal place (`HALF_UP`); SLA
       comparison uses the unrounded duration. See ADR-001.
     - Example values are illustrative and are **not** results for the supplied
@@ -155,7 +155,9 @@ components:
         example: '2026-08-09'
   responses:
     BadRequest:
-      description: A date is missing, malformed, or `from` is after `to`.
+      description: >
+        A date is missing or malformed, `from` is after `to`, the range is longer than 366
+        days, or a query parameter is repeated.
       content:
         application/problem+json:
           schema:

@@ -76,7 +76,7 @@ class ApiErrorHandlingTest {
 	@Test
 	void reversedRangeIs400ProblemExplainingTheRule() throws Exception {
 		given(service.portfolioPerformance(any(), any()))
-			.willThrow(new InvalidDateRangeException(
+			.willThrow(InvalidDateRangeException.reversed(
 				LocalDate.parse("2026-08-09"), LocalDate.parse("2026-08-03")));
 
 		mockMvc.perform(get("/api/airports/performance").param("from", "2026-08-09").param("to", "2026-08-03"))

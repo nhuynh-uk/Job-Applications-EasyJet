@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +21,7 @@ import uk.nhuynh.easyjet.turnperformance.domain.EventType;
 import uk.nhuynh.easyjet.turnperformance.domain.Turn;
 import uk.nhuynh.easyjet.turnperformance.domain.TurnOperation;
 import uk.nhuynh.easyjet.turnperformance.loader.TurnDataParser;
+import uk.nhuynh.easyjet.turnperformance.testsupport.TestTimeZones;
 
 class PerformanceCalculatorTest {
 
@@ -33,9 +35,9 @@ class PerformanceCalculatorTest {
 
 	@Test
 	void evaluatesTurnTotalOperationDurationsAndSla() {
-		Turn turn = new Turn("EZY8101", "LGW", at("2026-08-03T06:02:00"), at("2026-08-03T06:36:00"), List.of(
-			new TurnOperation(EventType.aircraftUnloading, at("2026-08-03T06:04:00"), at("2026-08-03T06:10:00")),
-			new TurnOperation(EventType.aircraftCleaning, at("2026-08-03T06:11:00"), at("2026-08-03T06:15:30"))));
+		Turn turn = new Turn("EZY8101", "LGW", zoned("2026-08-03T06:02:00"), zoned("2026-08-03T06:36:00"), List.of(
+			new TurnOperation(EventType.aircraftUnloading, zoned("2026-08-03T06:04:00"), zoned("2026-08-03T06:10:00")),
+			new TurnOperation(EventType.aircraftCleaning, zoned("2026-08-03T06:11:00"), zoned("2026-08-03T06:15:30"))));
 
 		TurnResult result = calculator.evaluate(turn, 40);
 
@@ -295,7 +297,7 @@ class PerformanceCalculatorTest {
 	void suppliedDatasetHasOneHundredTwentyOfOneHundredFortyTurnsMeetingSla() {
 		TurnDataParser parser = new TurnDataParser(new ObjectMapper());
 		Map<String, AirportSla> slas = parser.parseAirportSlas(Path.of("data/airport-slas.md"));
-		List<Turn> turns = new TurnReconstructor().reconstruct(
+		List<Turn> turns = new TurnReconstructor(TestTimeZones.ALL).reconstruct(
 			parser.deduplicateByEventId(parser.parseTurnEvents(Path.of("data/turn-events.json"))));
 
 		List<AirportPerformance> portfolio = calculator.calculatePortfolio(slas, turns, AUG_3, AUG_9);
@@ -316,8 +318,12 @@ class PerformanceCalculatorTest {
 		return LocalDateTime.parse(value);
 	}
 
+	private static ZonedDateTime zoned(String value) {
+		return at(value).atZone(TestTimeZones.LONDON);
+	}
+
 	private static Turn turnOf(String airport, String arrival, long totalSeconds) {
-		LocalDateTime arrivalAt = at(arrival);
+		ZonedDateTime arrivalAt = zoned(arrival);
 		return new Turn("EZY1", airport, arrivalAt, arrivalAt.plusSeconds(totalSeconds), List.of());
 	}
 }

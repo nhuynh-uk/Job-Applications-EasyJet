@@ -32,12 +32,14 @@ public class PerformanceCalculator {
 	public TurnResult evaluate(Turn turn, int slaTargetMinutes) {
 		boolean metSla = turn.totalDuration().compareTo(Duration.ofMinutes(slaTargetMinutes)) <= 0;
 		List<OperationResult> operations = turn.operations().stream()
-			.map(op -> new OperationResult(op.eventType(), op.startedAt(), op.completedAt(), minutes(op.duration())))
+			.map(op -> new OperationResult(
+				op.eventType(), op.startedAt().toLocalDateTime(), op.completedAt().toLocalDateTime(),
+				minutes(op.duration())))
 			.toList();
 		return new TurnResult(
 			turn.flightNumber(),
-			turn.arrivalDateTime(),
-			turn.departureDateTime(),
+			turn.arrivalDateTime().toLocalDateTime(),
+			turn.departureDateTime().toLocalDateTime(),
 			minutes(turn.totalDuration()),
 			slaTargetMinutes,
 			metSla,
@@ -61,7 +63,7 @@ public class PerformanceCalculator {
 		List<Turn> inScope = turns.stream()
 			.filter(turn -> turn.airportCode().equals(airportCode))
 			.filter(turn -> !turn.arrivalDate().isBefore(from) && !turn.arrivalDate().isAfter(to))
-			.sorted(Comparator.comparing(Turn::arrivalDateTime))
+			.sorted(Comparator.comparing((Turn turn) -> turn.arrivalDateTime().toInstant()))
 			.toList();
 
 		List<TurnResult> results = inScope.stream().map(turn -> evaluate(turn, slaTargetMinutes)).toList();

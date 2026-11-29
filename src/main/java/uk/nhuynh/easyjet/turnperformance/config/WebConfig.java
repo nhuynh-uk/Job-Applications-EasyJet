@@ -2,9 +2,17 @@ package uk.nhuynh.easyjet.turnperformance.config;
 
 import module java.base;
 
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.CacheControl;
+import org.springframework.web.filter.ShallowEtagHeaderFilter;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.mvc.WebContentInterceptor;
+
+import uk.nhuynh.easyjet.turnperformance.api.SingleValuedParametersInterceptor;
 
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
@@ -13,6 +21,25 @@ public class WebConfig implements WebMvcConfigurer {
 
 	public WebConfig(AppProperties appProperties) {
 		this.appProperties = appProperties;
+	}
+
+	@Override
+	public void addInterceptors(InterceptorRegistry registry) {
+		registry.addInterceptor(new SingleValuedParametersInterceptor()).addPathPatterns("/api/**");
+
+		// The data only changes when the application restarts, so clients may cache but must
+		// revalidate; the ETag filter below makes revalidation cheap (304 Not Modified).
+		WebContentInterceptor caching = new WebContentInterceptor();
+		caching.addCacheMapping(CacheControl.noCache(), "/api/**");
+		registry.addInterceptor(caching).addPathPatterns("/api/**");
+	}
+
+	@Bean
+	public FilterRegistrationBean<ShallowEtagHeaderFilter> apiEtagFilter() {
+		FilterRegistrationBean<ShallowEtagHeaderFilter> registration =
+			new FilterRegistrationBean<>(new ShallowEtagHeaderFilter());
+		registration.addUrlPatterns("/api/*");
+		return registration;
 	}
 
 	@Override

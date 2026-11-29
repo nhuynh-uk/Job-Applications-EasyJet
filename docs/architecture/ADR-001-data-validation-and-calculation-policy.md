@@ -59,7 +59,7 @@ every flight serves a single airport with exactly one turn per day from
 
 Defensive handling for input that is absent from this file but possible in
 future: malformed or blank fields, unknown event types or states, timestamps
-with a timezone offset (rejected, not converted), and unknown airport codes all
+with an invalid format, and unknown airport codes all
 fail startup with the offending record named. SLA rows that do not parse
 (for example `thirty-five minutes`) or have a non-positive target fail startup
 instead of being skipped, so an airport can never lose its SLA silently.
@@ -139,16 +139,54 @@ Implemented once in `PerformanceCalculator` and shared by all endpoints:
 
 - `from` and `to` are required `YYYY-MM-DD` dates (not `2026-8-3` or `03/08/2026`);
   a missing or malformed value, or `from` after `to`, returns `400`.
+- A parameter given more than once (`?from=a&from=b`) returns `400`; otherwise the first
+  value would be used silently and results would depend on parameter order.
+- A range may span at most 366 days (`app.api.max-range-days`, a leap year); a longer
+  one returns `400`. The data is bounded so this is not about cost, but an unbounded
+  range is never a legitimate dashboard request and the cap keeps responses sensible.
+- Every error, including requests the web container rejects before the application
+  sees them (for example an encoded slash or invalid percent-encoding), is a generic
+  RFC 9457 problem document.
+- API responses carry `Cache-Control: no-cache` and an `ETag`, so clients can cache but
+  revalidate cheaply (`304 Not Modified`) while the data is unchanged.
 - Airport codes in the path are **case-sensitive**, consistent with the
   contract's statement that values are case-sensitive. `lgw` is an unknown
   airport and returns `404`, as does any code without an SLA.
 - A valid range with no turns returns `200` with empty collections.
 - Domain errors are returned as RFC 9457 `ProblemDetail` responses.
 
+### Time zones and daylight saving
+
+The supplied timestamps are airport-local with no UTC offset, and the contract says
+the same. Subtracting two local clock readings is wrong across a daylight-saving
+change: a turn that spans the UK spring change reads as 90 minutes locally but lasts
+30, and one spanning the autumn change reads as 90 but lasts 150. The data covers only
+August, where this never happens, but the service must not silently depend on that.
+
+- Every airport has an IANA time zone (`app.airports.time-zones[LGW]=Europe/London`,
+  with LTN, MAN and BRS also London and AMS Amsterdam). A zone missing for an airport,
+  or an invalid id, stops startup with the setting to fix.
+- Each event is resolved to a moment in time in its airport's zone before anything else
+  happens, and ordering and durations use those moments. This is the same as doing the
+  arithmetic in UTC, while the API keeps returning the airport-local times the
+  contract expects.
+- A turn's reporting date is the **airport-local** date of its completed arrival.
+- Two local readings cannot be resolved without guessing, so they fail startup instead
+  of being guessed: a time that never happened (inside the spring gap) and a time that
+  happened twice (inside the autumn overlap). The error names the event and, for an
+  overlap, both possible offsets. Neither occurs in the supplied data.
+- A source may supply an explicit UTC offset (`2026-10-25T01:30:00+01:00` or `...Z`).
+  The offset is then authoritative: it removes the ambiguity and is converted to the
+  airport's local time for reporting. The supplied files do not include offsets, so this
+  is a forward-compatibility path, not something the exercise depends on.
+
+Alternatives rejected: converting everything to UTC at the API (the frontend and
+contract expect local times), and guessing the earlier offset in an overlap (silently
+wrong by an hour for those events).
+
 ### Time and rounding
 
-- Parse timestamps as `LocalDateTime`; do not apply timezone conversion.
-- Calculate elapsed durations from the original timestamps in seconds.
+- Calculate elapsed durations in seconds between the resolved moments above.
 - Compare the unrounded total duration with the SLA target.
 - Expose total durations, operation durations, averages and compliance
   percentages rounded to one decimal place using `HALF_UP`.
