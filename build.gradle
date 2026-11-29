@@ -4,10 +4,12 @@ plugins {
 	id 'jacoco'
 	id 'org.springframework.boot' version '4.2.0'
 	id 'io.spring.dependency-management' version '1.1.7'
+	id 'org.cyclonedx.bom' version '3.2.4'
 }
 
 group = 'uk.nhuynh.easyjet'
-version = '0.0.1-SNAPSHOT'
+// Releases pass -PreleaseVersion=<x.y.z> (see .github/workflows/release.yml).
+version = findProperty('releaseVersion') ?: '0.0.1-SNAPSHOT'
 
 java {
 	toolchain {
@@ -30,6 +32,19 @@ dependencies {
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 	testImplementation 'io.swagger.parser.v3:swagger-parser:2.1.31'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Ship a single executable jar (bootJar); the plain jar is not runnable.
+tasks.named('jar') {
+	enabled = false
+}
+
+// CycloneDX SBOM of the shipped (runtime) dependencies: ./gradlew cyclonedxDirectBom
+tasks.named('cyclonedxDirectBom') {
+	projectType = 'application'
+	includeConfigs = ['runtimeClasspath']
+	jsonOutput = layout.buildDirectory.file('reports/cyclonedx/bom.json')
+	xmlOutput.unsetConvention()
 }
 
 tasks.withType(JavaCompile).configureEach {

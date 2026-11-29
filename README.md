@@ -215,4 +215,4 @@ change. What I verified independently rather than trusting the generated code:
 | `docs/architecture/` | ADR and Mermaid diagrams |
 | `docs/stories/` | The delivery plan, one story per change |
 | `docs/reference/` | Assignment brief and API/event contracts |
-| `.github/workflows/` | CI: build and test, security scans, SBOM, release |
+| `.github/workflows/` | CI: build and test, security scans, licenses, SBOM, releases ([docs/CI_CD.md](docs/CI_CD.md)) |

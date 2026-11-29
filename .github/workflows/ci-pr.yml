@@ -8,10 +8,16 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same PR supersedes the older run.
+concurrency:
+  group: ci-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   gradle-wrapper-validation:
     name: Gradle wrapper validation
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -27,6 +33,7 @@ jobs:
   backend-gradle:
     name: Backend build and tests (Gradle)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -51,9 +58,22 @@ jobs:
         if: ${{ steps.gradle.outputs.enabled == 'true' }}
         uses: gradle/actions/setup-gradle@v6
 
+      # `build` runs the tests plus the quality gates wired into `check`:
+      # the 80% JaCoCo line-coverage rule and the wildcard-import check.
       - name: Run backend checks
         if: ${{ steps.gradle.outputs.enabled == 'true' }}
-        run: ./gradlew --no-daemon clean test
+        run: ./gradlew --no-daemon clean build
+
+      - name: Publish test and coverage reports
+        if: ${{ always() && steps.gradle.outputs.enabled == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-reports
+          path: |
+            build/reports/tests/test
+            build/reports/jacoco/test/html
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Skip backend checks (no Gradle project)
         if: ${{ steps.gradle.outputs.enabled != 'true' }}
@@ -62,6 +82,7 @@ jobs:
   frontend-node:
     name: Frontend test/lint/build (Node)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
@@ -112,3 +133,19 @@ jobs:
         if: ${{ steps.frontend.outputs.dir == 'none' }}
         run: echo "No frontend package.json found. Skipping frontend checks."
 
+  # One stable status to require in branch protection. A skipped stack counts as a
+  # pass, but a failed or cancelled job does not, so renaming or adding jobs above
+  # never silently drops a required check.
+  ci-gate:
+    name: PR checks passed
+    runs-on: ubuntu-latest
+    needs: [gradle-wrapper-validation, backend-gradle, frontend-node]
+    if: ${{ always() }}
+    steps:
+      - name: Require every job to have passed
+        run: |
+          echo '${{ toJSON(needs) }}'
+          if [[ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
+            echo "::error::One or more build and quality jobs failed or were cancelled."
+            exit 1
+          fi

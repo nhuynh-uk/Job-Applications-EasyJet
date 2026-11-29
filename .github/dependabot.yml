@@ -1,22 +1,52 @@
+# Dependabot version updates. Update PRs are ordinary pull requests to main, so they
+# run the same build, security, SBOM and license workflows as any other change.
+# Security updates (for known vulnerabilities) are enabled separately in repository
+# settings and are not grouped: they stay individual so they can be reviewed and
+# merged quickly.
 version: 2
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "monday"
     open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci"
+    groups:
+      github-actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "gradle"
     directory: "/"
     schedule:
       interval: "weekly"
+      day: "monday"
     open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build"
+    groups:
+      # The Spring Boot plugin and its starters move together.
+      spring-boot:
+        patterns: ["org.springframework.boot*", "io.spring.dependency-management"]
+      # Low-risk updates are batched into one PR; majors stay individual.
+      gradle-minor-and-patch:
+        patterns: ["*"]
+        exclude-patterns: ["org.springframework.boot*", "io.spring.dependency-management"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "npm"
     directory: "/frontend"
     schedule:
       interval: "weekly"
+      day: "monday"
     open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build"
     allow:
       - dependency-type: "direct"
-
+    groups:
+      npm-minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
