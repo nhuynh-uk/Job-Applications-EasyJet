@@ -128,6 +128,51 @@ class TurnDataParserTest {
 	}
 
 	@Test
+	void shouldFailClearlyWhenSlaFileIsMissing() {
+		Path missingSlaFile = tempDir.resolve("missing-slas.md");
+
+		assertThatThrownBy(() -> parser.parseAirportSlas(missingSlaFile))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("Failed to read airport SLA file");
+	}
+
+	@Test
+	void shouldFailWhenDuplicateSlaRowsExist() throws IOException {
+		Path slasFile = tempDir.resolve("airport-slas.md");
+		Files.writeString(slasFile, """
+			| Airport | Airport code | Target turn time |
+			|---|---|---:|
+			| London Gatwick | `LGW` | 40 minutes |
+			| London Gatwick Duplicate | `LGW` | 41 minutes |
+			""");
+
+		assertThatThrownBy(() -> parser.parseAirportSlas(slasFile))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("Duplicate SLA row found for airport code 'LGW'");
+	}
+
+	@Test
+	void shouldFailWhenRequiredEventFieldIsBlank() throws IOException {
+		Path invalid = tempDir.resolve("invalid-blank-field.json");
+		Files.writeString(invalid, """
+			[
+			  {
+			    "eventId": "",
+			    "flightNumber": "EZY1234",
+			    "airportCode": "LGW",
+			    "eventType": "aircraftArrival",
+			    "state": "COMPLETED",
+			    "eventDateTime": "2026-08-03T06:02:00"
+			  }
+			]
+			""");
+
+		assertThatThrownBy(() -> parser.parseTurnEvents(invalid))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("field 'eventId' is required");
+	}
+
+	@Test
 	void shouldFailClearlyWhenEventRecordIsInvalid() throws IOException {
 		Path invalid = tempDir.resolve("invalid.json");
 		Files.writeString(invalid, """

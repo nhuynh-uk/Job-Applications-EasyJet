@@ -3,6 +3,7 @@ package uk.nhuynh.easyjet.turnperformance.loader;
 import module java.base;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -38,7 +39,7 @@ public class TurnDataParser {
 	public Map<String, AirportSla> parseAirportSlas(Path slasPath) {
 		List<String> lines;
 		try {
-			lines = Files.readAllLines(slasPath);
+			lines = Files.readAllLines(slasPath, StandardCharsets.UTF_8);
 		} catch (IOException exception) {
 			throw new IllegalStateException("Failed to read airport SLA file: " + slasPath, exception);
 		}
@@ -70,7 +71,7 @@ public class TurnDataParser {
 		List<TurnEventJsonRecord> jsonRecords;
 		try {
 			jsonRecords = objectMapper.readValue(
-				Files.readString(eventsPath),
+				Files.readString(eventsPath, StandardCharsets.UTF_8),
 				new TypeReference<List<TurnEventJsonRecord>>() {
 				}
 			);
@@ -79,19 +80,28 @@ public class TurnDataParser {
 		}
 
 		List<TurnEvent> parsed = new ArrayList<>(jsonRecords.size());
-		for (TurnEventJsonRecord jsonRecord : jsonRecords) {
+		for (int index = 0; index < jsonRecords.size(); index++) {
+			TurnEventJsonRecord jsonRecord = jsonRecords.get(index);
+			String eventId = requireNonBlank(jsonRecord.eventId(), "eventId", index, eventsPath);
+			String flightNumber = requireNonBlank(jsonRecord.flightNumber(), "flightNumber", index, eventsPath);
+			String airportCode = requireNonBlank(jsonRecord.airportCode(), "airportCode", index, eventsPath);
+			String eventType = requireNonBlank(jsonRecord.eventType(), "eventType", index, eventsPath);
+			String state = requireNonBlank(jsonRecord.state(), "state", index, eventsPath);
+			String eventDateTime = requireNonBlank(jsonRecord.eventDateTime(), "eventDateTime", index, eventsPath);
+
 			try {
 				parsed.add(new TurnEvent(
-					jsonRecord.eventId(),
-					jsonRecord.flightNumber(),
-					jsonRecord.airportCode(),
-					EventType.valueOf(jsonRecord.eventType()),
-					EventState.valueOf(jsonRecord.state()),
-					LocalDateTime.parse(jsonRecord.eventDateTime())
+					eventId,
+					flightNumber,
+					airportCode,
+					EventType.valueOf(eventType),
+					EventState.valueOf(state),
+					LocalDateTime.parse(eventDateTime)
 				));
 			} catch (RuntimeException exception) {
 				throw new IllegalStateException(
-					"Failed to parse turn event '" + jsonRecord.eventId() + "' from file: " + eventsPath,
+					"Failed to parse turn event '" + eventId + "' (row index " + index + ", flightNumber="
+						+ flightNumber + ", airportCode=" + airportCode + ") from file: " + eventsPath,
 					exception
 				);
 			}
@@ -113,6 +123,16 @@ public class TurnDataParser {
 			);
 		}
 		return List.copyOf(deduplicated.values());
+	}
+
+	private String requireNonBlank(String value, String fieldName, int rowIndex, Path eventsPath) {
+		if (value == null || value.isBlank()) {
+			throw new IllegalStateException(
+				"Invalid turn event at row index " + rowIndex + ": field '" + fieldName
+					+ "' is required in file: " + eventsPath
+			);
+		}
+		return value;
 	}
 
 	private record TurnEventJsonRecord(
