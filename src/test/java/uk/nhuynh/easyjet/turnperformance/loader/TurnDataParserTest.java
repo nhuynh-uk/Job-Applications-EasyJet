@@ -183,6 +183,36 @@ class TurnDataParserTest {
 	}
 
 	@Test
+	void shouldFailWhenNoSlaRowsExist() throws IOException {
+		Path slasFile = tempDir.resolve("airport-slas.md");
+		Files.writeString(slasFile, "# Airport turn SLAs\n\nNo table here.\n");
+
+		assertThatThrownBy(() -> parser.parseAirportSlas(slasFile))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("No SLA rows were parsed");
+	}
+
+	@Test
+	void shouldFailWhenRequiredEventFieldIsAbsent() throws IOException {
+		Path invalid = tempDir.resolve("missing-field.json");
+		Files.writeString(invalid, """
+			[
+			  {
+			    "eventId": "evt-1",
+			    "airportCode": "LGW",
+			    "eventType": "aircraftArrival",
+			    "state": "COMPLETED",
+			    "eventDateTime": "2026-08-03T06:02:00"
+			  }
+			]
+			""");
+
+		assertThatThrownBy(() -> parser.parseTurnEvents(invalid))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("field 'flightNumber' is required");
+	}
+
+	@Test
 	void shouldFailWhenSlaTargetIsNotPositive() throws IOException {
 		Path slasFile = tempDir.resolve("airport-slas.md");
 		Files.writeString(slasFile, """
