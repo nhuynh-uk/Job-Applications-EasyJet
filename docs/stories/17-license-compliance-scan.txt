@@ -1,0 +1,17 @@
+STORY 17 - License compliance scanning
+Agent: Principal software engineer / se-gitops-ci-specialist
+
+As the owner, I want dependency licenses checked in CI
+so that incompatible licenses are identified before release.
+
+Tasks
+ - Add a license scan step/tool suited to Java/Node dependencies.
+ - Define allow/deny policy and exceptions.
+ - Fail CI on disallowed licenses.
+
+Acceptance criteria
+ - CI reports dependency license outcomes.
+ - Disallowed licenses fail the check with actionable output.
+
+Dependencies
+ - Stories 14 and 16.

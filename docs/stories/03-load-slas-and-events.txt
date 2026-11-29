@@ -1,0 +1,16 @@
+STORY 03 - Load SLAs and turn events
+Agent: Principal software engineer (test first)
+
+As the API, I want to load airport SLAs and events at startup
+so that requests are served from validated in-memory data.
+
+Tasks
+ - Parse data/airport-slas.md Markdown table (LGW 40, LTN 35, MAN 42, BRS 38, AMS 45).
+ - Parse data/turn-events.json (unsorted array) into typed records.
+ - Deduplicate identical repeated eventIds; flag conflicting duplicates.
+ - Keep timestamps as local date-times (no timezone conversion).
+ - Fail startup clearly if files are missing or unparseable.
+
+Acceptance criteria
+ - Unit tests for table parsing, JSON parsing, duplicates and bad input.
+ - Data path configurable; source files unmodified.

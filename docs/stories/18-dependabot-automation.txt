@@ -1,0 +1,17 @@
+STORY 18 - Dependabot automation
+Agent: se-gitops-ci-specialist
+
+As the owner, I want automated dependency update PRs
+so that vulnerable and outdated dependencies are addressed continuously.
+
+Tasks
+ - Configure Dependabot for GitHub Actions and Gradle (and npm if added).
+ - Set sensible cadence and PR limits.
+ - Group low-risk updates where appropriate.
+
+Acceptance criteria
+ - Dependabot config exists and update PRs are generated.
+ - Update PRs trigger normal CI workflows.
+
+Dependencies
+ - Story 14.

@@ -1,0 +1,18 @@
+STORY 19 - Branch protection and required checks
+Agent: se-gitops-ci-specialist
+
+As the owner, I want branch protection on main
+so that merges require reviewed, passing changes.
+
+Tasks
+ - Define required checks (build/test/lint + security scans).
+ - Require PR review before merge.
+ - Prevent direct pushes to main.
+ - Document repository settings to apply in GitHub.
+
+Acceptance criteria
+ - Branch protection policy is documented and applied in repository settings.
+ - Main branch enforces required checks and review rules.
+
+Dependencies
+ - Stories 14 and 15.

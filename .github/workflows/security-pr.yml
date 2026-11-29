@@ -1,0 +1,148 @@
+name: PR Security Scans
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read
+  security-events: write
+
+jobs:
+  sast:
+    name: SAST (CodeQL)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Detect Java/Kotlin source
+        id: javasrc
+        run: |
+          if find . -type f \( -name "*.java" -o -name "*.kt" \) | head -n 1 | grep -q .; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Initialize CodeQL
+        if: ${{ steps.javasrc.outputs.enabled == 'true' }}
+        uses: github/codeql-action/init@v3
+        with:
+          languages: java
+          build-mode: none
+
+      - name: Analyze with CodeQL
+        if: ${{ steps.javasrc.outputs.enabled == 'true' }}
+        uses: github/codeql-action/analyze@v3
+
+      - name: Skip CodeQL (no Java/Kotlin source yet)
+        if: ${{ steps.javasrc.outputs.enabled != 'true' }}
+        run: echo "No Java/Kotlin source files found. Skipping CodeQL for now."
+
+  sca:
+    name: SCA (Dependency review)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Dependency review
+        continue-on-error: true
+        uses: actions/dependency-review-action@v4
+
+      - name: SCA note
+        run: |
+          echo "Dependency review executed in best-effort mode."
+          echo "If unsupported in this repository plan, this step is intentionally non-blocking."
+
+  license-compliance:
+    name: License compliance (stub)
+    runs-on: ubuntu-latest
+    steps:
+      - name: License compliance placeholder
+        run: |
+          echo "License compliance check intentionally configured as a stub for this take-home repository."
+          echo "Rationale: no production distribution model is defined yet, but compliance gating is planned."
+          echo "Future action: replace this step with an enforced policy once packaging/distribution requirements are final."
+
+  secrets:
+    name: Secrets scanning (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  iac:
+    name: IaC scanning (Checkov)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run Checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: .
+          framework: terraform,kubernetes,dockerfile,secrets
+          output_format: sarif
+          output_file_path: reports/checkov.sarif
+          quiet: true
+
+      - name: Upload Checkov SARIF
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: reports/checkov.sarif
+
+  container-image:
+    name: Container image scanning (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Detect Dockerfile
+        id: dockerfile
+        run: |
+          if [[ -f "Dockerfile" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build image
+        if: ${{ steps.dockerfile.outputs.enabled == 'true' }}
+        run: docker build -t app:${{ github.sha }} .
+
+      - name: Run Trivy image scan
+        if: ${{ steps.dockerfile.outputs.enabled == 'true' }}
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: app:${{ github.sha }}
+          format: sarif
+          output: trivy-image.sarif
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+
+      - name: Upload Trivy SARIF
+        if: ${{ always() && steps.dockerfile.outputs.enabled == 'true' }}
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-image.sarif
+
+      - name: Skip image scan (no Dockerfile)
+        if: ${{ steps.dockerfile.outputs.enabled != 'true' }}
+        run: echo "No Dockerfile found. Skipping container image scan."
+

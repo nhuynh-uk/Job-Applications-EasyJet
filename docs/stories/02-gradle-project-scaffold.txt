@@ -1,0 +1,16 @@
+STORY 02 - Gradle project scaffold
+Agent: create-spring-boot-java-project skill / Principal software engineer
+
+As the developer, I want a runnable Spring Boot 4 / Java 25 / Gradle 9 skeleton
+so that later stories have a build, test and run loop.
+
+Tasks
+ - Generate the project with Gradle wrapper, Java 25 toolchain, Spring Web,
+   Validation and test starters; apply the idea plugin.
+ - Package layout: domain, loader, service, api, config.
+ - Config properties: data file paths, CORS origins, port 8080.
+ - Add a smoke test; verify locally and in the Dev Container.
+
+Acceptance criteria
+ - ./gradlew test and ./gradlew bootRun work on macOS and in the Dev Container.
+ - App starts on port 8080 with no AWS access.
