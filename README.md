@@ -1,1 +1,218 @@
-# Job-Applications-EasyJet
+# Aircraft Turn Performance Backend
+
+A Java 25 / Spring Boot 4 backend for the easyJet aircraft turn performance dashboard.
+It reads a static event log and airport SLA table, reconstructs every aircraft turn,
+and serves the three endpoints the supplied React dashboard expects.
+
+For the 140 turns in the supplied data it reports, for example, 85.7% SLA compliance
+network-wide, with Amsterdam at 100.0% and Luton at 46.4%.
+
+- [Quickstart](#quickstart) - [Configuration](#configuration) - [API](#api) - [Testing](#testing)
+- [Architecture](#architecture) - [Design notes](#design-notes) - [Limitations and next steps](#limitations-and-next-steps)
+- [Use of AI](#use-of-ai) - [Repository map](#repository-map)
+
+## Quickstart
+
+### Prerequisites
+
+| Tool | Version | Notes |
+|---|---|---|
+| JDK | 25 | e.g. `brew install --cask temurin@25`, or SDKMAN `sdk install java 25-tem`. Gradle does not download a JDK for you. |
+| Node.js | 22+ | Only for the supplied frontend. |
+
+The Gradle wrapper (`./gradlew`, or `gradlew.bat` on Windows) downloads Gradle itself.
+
+### Run the backend
+
+```bash
+./gradlew bootRun
+```
+
+The API is now on <http://localhost:8080>. Try it:
+
+```bash
+curl http://localhost:8080/api/airports/slas
+curl "http://localhost:8080/api/airports/performance?from=2026-08-03&to=2026-08-09"
+curl "http://localhost:8080/api/airports/LGW/performance?from=2026-08-03&to=2026-08-09"
+```
+
+If port 8080 is busy: `SERVER_PORT=8081 ./gradlew bootRun`.
+
+### Run the dashboard against it
+
+In a second terminal:
+
+```bash
+cd frontend
+npm ci
+printf 'VITE_USE_MOCK_API=false\nVITE_API_BASE_URL=http://localhost:8080\n' > .env.local
+npm run dev
+```
+
+Open <http://localhost:5173>. `frontend/.env.local` is git-ignored. More detail, including
+how to run the frontend checks, is in [docs/FRONTEND_INTEGRATION.md](docs/FRONTEND_INTEGRATION.md).
+
+### Dev Container (VS Code)
+
+Install Docker and the Dev Containers extension, open the repository, and choose
+**Dev Containers: Reopen in Container**. It provides JDK 25, Gradle and Node 22 with ports
+8080 and 5173 forwarded; then follow the steps above. See
+[docs/DEVELOPMENT_CONTAINER.md](docs/DEVELOPMENT_CONTAINER.md).
+
+## Configuration
+
+Everything has a local default and an environment-variable override. No AWS account or
+credentials are needed ([deployment notes](docs/AWS_CONFIGURATION.md)).
+
+| Setting | Environment variable | Default |
+|---|---|---|
+| Events file | `APP_DATA_EVENTS_PATH` | `data/turn-events.json` |
+| SLA file | `APP_DATA_SLAS_PATH` | `data/airport-slas.md` |
+| Allowed CORS origins (comma-separated) | `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:5173` |
+| Port | `SERVER_PORT` | `8080` |
+
+## API
+
+Full specification: [docs/swagger/openapi.yaml](docs/swagger/openapi.yaml) (import it into
+Swagger Editor or Postman).
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/airports/slas` | The five airport SLA targets. |
+| `GET /api/airports/performance?from=&to=` | One summary per airport with turns in the range: turn count, average turn time, SLA counts and compliance, daily performance. |
+| `GET /api/airports/{airportCode}/performance?from=&to=` | The same summary plus every turn with its four operations. |
+
+`from` and `to` are required, inclusive `YYYY-MM-DD` dates. Errors are
+[RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem documents: `400` for a missing,
+malformed or reversed range, `404` for an unknown airport (codes are case-sensitive, so
+`lgw` is unknown). A valid range with no turns returns `200` with empty collections.
+
+## Testing
+
+```bash
+./gradlew clean build     # compile, 126 tests, 80% coverage gate, wildcard-import check
+cd frontend && npm test && npm run lint && npm run build     # without a .env.local file
+```
+
+| Layer | What it proves |
+|---|---|
+| Unit tests | Event parsing, duplicate handling, lifecycle reconstruction, duration and SLA maths, rounding and boundary cases. |
+| Contract tests | JSON field names and types match the supplied API contract; the OpenAPI file matches the real responses (a field renamed in either place fails the build). |
+| Integration tests | The real application and the real data files, with expected values computed independently in a separate script (for example LGW: 28 turns, 27 meeting SLA, 34.8 min average). Errors, CORS preflight and no-leak behaviour are covered too. |
+| Browser check | The supplied dashboard was driven through every airport and several date ranges against the running backend, with no failed API calls. |
+
+Coverage is 396 of 398 lines and 106 of 106 branches; only the `main` method is uncovered.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    user([Operations user])
+    subgraph client["Supplied React app (unchanged)"]
+        ui["Dashboard UI<br/>Vite dev server :5173"]
+    end
+    subgraph backend["Spring Boot backend :8080"]
+        api["REST API<br/>/api/airports/..."]
+    end
+    files[("Read-only static files<br/>data/turn-events.json<br/>data/airport-slas.md")]
+
+    user --> ui
+    ui -- "HTTP JSON, CORS-restricted" --> api
+    files -- "read once at startup" --> backend
+```
+
+Inside the backend, data is loaded and validated once at startup and every request is
+then a pure in-memory calculation:
+
+```mermaid
+flowchart LR
+    files[("JSON events<br/>Markdown SLAs")] --> loader["loader<br/>parse, dedupe, validate"]
+    loader --> recon["TurnReconstructor<br/>events to turns"]
+    recon --> turns[("140 turns in memory")]
+    turns --> calc["PerformanceCalculator<br/>pure functions"]
+    calc --> controller["AirportController<br/>JSON + problem errors"]
+    controller --> react["React dashboard"]
+```
+
+More diagrams (package dependencies, startup flow, the accepted turn lifecycle and a request
+sequence) are in [docs/architecture/architecture-diagrams.md](docs/architecture/architecture-diagrams.md).
+
+## Design notes
+
+The decisions that matter, with their reasoning in
+[ADR-001](docs/architecture/ADR-001-data-validation-and-calculation-policy.md):
+
+- **Static, in-memory, no database.** The input is two read-only files, so turns are
+  reconstructed once at startup. Requests are then cheap, deterministic calculations, and
+  there is nothing to install or migrate.
+- **Fail fast on bad data.** Conflicting duplicate event IDs, incomplete or inconsistent
+  lifecycles, unknown airports and unparseable SLA rows stop startup with an error that names
+  the record. Silently skipping data would produce plausible but wrong statistics.
+- **Duplicates are handled, not hidden.** The supplied file contains 15 identical repeated
+  records (1,415 raw, 1,400 unique). They are collapsed in memory, and logged as a warning,
+  without touching the source file.
+- **A turn is identified by flight + airport + arrival date.** Flight numbers are reused every
+  day, and events arrive out of order, so events are sorted per flight and split at each
+  completed departure. A turn is reported on its arrival date, even if it ends after midnight.
+- **Exact maths, rounded last.** SLA comparison and averages use exact seconds, and published
+  values are rounded once to one decimal place (HALF_UP). A 40m01s turn shows `40.0` but
+  correctly misses a 40-minute target, and five turns in the data land exactly on their target
+  and count as met.
+- **Thin, layered code.** `domain` records depend on nothing; `loader`, `service` and `api` each
+  have one job. All three endpoints share one tested calculator.
+- **Errors as problem documents.** Every failure, including unexpected ones, is an RFC 9457 body.
+  Unexpected exceptions are logged in full and returned generically, so no internals leak.
+- **Contract kept honest.** The OpenAPI file is checked against the real responses in tests.
+
+Assumptions are listed in [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), and the security review
+in [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md).
+
+## Limitations and next steps
+
+Deliberate limits for a take-home:
+
+- Data is loaded once at startup; changing the files needs a restart.
+- No authentication, TLS or rate limiting. The data is non-sensitive and the API is read-only,
+  but a real deployment would need all three.
+- `dailyPerformance` lists only dates that have turns, rather than zero-filled days.
+
+With more time I would:
+
+- **Quarantine instead of failing** on bad events (streaming ingestion), with a dead-letter
+  report, so one bad record cannot stop the service.
+- **Persist and reload** events (a database or object store) and recompute incrementally.
+- **Add observability:** metrics, structured logs and a data-quality endpoint reporting
+  duplicates and rejected records.
+- **Harden delivery:** a Dockerfile and image scan, a Playwright end-to-end smoke test and a
+  DAST baseline (stories 22 and 23 in `docs/stories`).
+- **Serve Swagger UI** in development and publish the OpenAPI file from CI.
+- **Paginate turns** for large ranges, and support time-zone aware reporting if airports in
+  different zones need a shared definition of "a day".
+
+## Use of AI
+
+I used Claude Code with a set of community agents and skills (architecture review, TDD,
+Spring, testing) throughout, and stayed responsible for every decision and line. In practice:
+I set the stories and decisions, AI drafted tests first and then code, and I reviewed each
+change. What I verified independently rather than trusting the generated code:
+
+- Expected numbers in the integration tests come from a separate script that re-implements the
+  calculations from the raw JSON, not from the Java code.
+- A data audit corrected an early claim of mine (141 turns; the data has 140) and surfaced the
+  duplicate and ordering behaviour that shaped the design.
+- Review caught a silently skipped SLA row, a dead validation branch and an error message that
+  leaked Java type names; each now has a test.
+- The dashboard was exercised in a real browser against the running backend.
+
+## Repository map
+
+| Path | Contents |
+|---|---|
+| `src/main`, `src/test` | Backend and tests |
+| `data/` | Supplied event and SLA files (read-only) |
+| `frontend/` | Supplied React dashboard (unchanged) |
+| `docs/swagger/openapi.yaml` | API specification |
+| `docs/architecture/` | ADR and Mermaid diagrams |
+| `docs/stories/` | The delivery plan, one story per change |
+| `docs/reference/` | Assignment brief and API/event contracts |
+| `.github/workflows/` | CI: build and test, security scans, SBOM, release |
