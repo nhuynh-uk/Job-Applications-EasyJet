@@ -18,7 +18,7 @@ jobs:
 
       - name: Validate Gradle wrapper
         if: ${{ hashFiles('gradlew', 'gradle/wrapper/gradle-wrapper.jar', 'gradle/wrapper/gradle-wrapper.properties') != '' }}
-        uses: gradle/actions/wrapper-validation@v4
+        uses: gradle/actions/wrapper-validation@v6
 
       - name: Skip wrapper validation (Gradle wrapper not present)
         if: ${{ hashFiles('gradlew', 'gradle/wrapper/gradle-wrapper.jar', 'gradle/wrapper/gradle-wrapper.properties') == '' }}
@@ -49,7 +49,7 @@ jobs:
 
       - name: Set up Gradle
         if: ${{ steps.gradle.outputs.enabled == 'true' }}
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Run backend checks
         if: ${{ steps.gradle.outputs.enabled == 'true' }}
