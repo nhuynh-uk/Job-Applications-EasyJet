@@ -1,0 +1,320 @@
+openapi: 3.0.3
+info:
+  title: Aircraft Turn Performance API
+  version: 0.0.1
+  description: |
+    Read-only API over static aircraft turn events and airport SLA definitions.
+
+    - `from` and `to` are inclusive local calendar dates (`YYYY-MM-DD`).
+    - A turn belongs to the local date of its completed `aircraftArrival` event.
+    - Timestamps are airport-local ISO date-times without an offset; no timezone
+      conversion is applied.
+    - Calculated decimals are rounded to one decimal place (`HALF_UP`); SLA
+      comparison uses the unrounded duration. See ADR-001.
+    - Example values are illustrative and are **not** results for the supplied
+      event file.
+servers:
+  - url: http://localhost:8080
+    description: Local development
+tags:
+  - name: Airports
+paths:
+  /api/airports/slas:
+    get:
+      tags: [Airports]
+      operationId: getAirportSlas
+      summary: Retrieve airport SLAs
+      description: Returns all five airport SLA definitions.
+      responses:
+        '200':
+          description: All airport SLA definitions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AirportSla'
+              example:
+                - airportCode: LGW
+                  targetTurnMinutes: 40
+                - airportCode: LTN
+                  targetTurnMinutes: 35
+  /api/airports/performance:
+    get:
+      tags: [Airports]
+      operationId: getPortfolioPerformance
+      summary: Retrieve performance across airports
+      description: >
+        One summary per airport that has turns in the requested inclusive date
+        range. A valid range with no turns returns an empty `airports` array.
+      parameters:
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: Performance summaries for airports with turns in the range.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortfolioPerformance'
+              example:
+                from: '2026-08-03'
+                to: '2026-08-09'
+                airports:
+                  - airportCode: LGW
+                    turnCount: 28
+                    averageTurnMinutes: 35.4
+                    turnsMeetingSla: 24
+                    turnsMissingSla: 4
+                    slaCompliancePercentage: 85.7
+                    dailyPerformance:
+                      - date: '2026-08-03'
+                        turnCount: 4
+                        averageTurnMinutes: 36.5
+                        slaCompliancePercentage: 75.0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/airports/{airportCode}/performance:
+    get:
+      tags: [Airports]
+      operationId: getAirportPerformance
+      summary: Retrieve performance for one airport
+      description: >
+        The airport summary plus every turn for that airport in the inclusive
+        date range. A valid range with no turns returns zero counts and empty
+        `dailyPerformance` and `turns` arrays.
+      parameters:
+        - name: airportCode
+          in: path
+          required: true
+          description: Airport code, one of those returned by `/api/airports/slas`.
+          schema:
+            type: string
+            example: LGW
+        - $ref: '#/components/parameters/From'
+        - $ref: '#/components/parameters/To'
+      responses:
+        '200':
+          description: Airport summary with daily performance and turns.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AirportPerformanceDetail'
+              example:
+                airportCode: LGW
+                from: '2026-08-03'
+                to: '2026-08-09'
+                turnCount: 28
+                averageTurnMinutes: 35.4
+                turnsMeetingSla: 24
+                turnsMissingSla: 4
+                slaCompliancePercentage: 85.7
+                dailyPerformance:
+                  - date: '2026-08-03'
+                    turnCount: 4
+                    averageTurnMinutes: 36.5
+                    slaCompliancePercentage: 75.0
+                turns:
+                  - flightNumber: EZY8101
+                    arrivalDateTime: '2026-08-03T06:02:00'
+                    departureDateTime: '2026-08-03T06:36:00'
+                    totalTurnMinutes: 34
+                    slaTargetMinutes: 40
+                    metSla: true
+                    operations:
+                      - eventType: aircraftUnloading
+                        startedAt: '2026-08-03T06:04:00'
+                        completedAt: '2026-08-03T06:10:00'
+                        durationMinutes: 6
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  parameters:
+    From:
+      name: from
+      in: query
+      required: true
+      description: Inclusive start date (local calendar date).
+      schema:
+        type: string
+        format: date
+        example: '2026-08-03'
+    To:
+      name: to
+      in: query
+      required: true
+      description: Inclusive end date (local calendar date). Must not be before `from`.
+      schema:
+        type: string
+        format: date
+        example: '2026-08-09'
+  responses:
+    BadRequest:
+      description: A date is missing, malformed, or `from` is after `to`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Unknown airport code.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    AirportSla:
+      type: object
+      required: [airportCode, targetTurnMinutes]
+      properties:
+        airportCode:
+          type: string
+          example: LGW
+        targetTurnMinutes:
+          type: integer
+          example: 40
+    DailyPerformance:
+      type: object
+      required: [date, turnCount, averageTurnMinutes, slaCompliancePercentage]
+      properties:
+        date:
+          type: string
+          format: date
+          description: Local arrival date.
+        turnCount:
+          type: integer
+        averageTurnMinutes:
+          type: number
+          format: double
+        slaCompliancePercentage:
+          type: number
+          format: double
+    AirportSummary:
+      type: object
+      required:
+        - airportCode
+        - turnCount
+        - averageTurnMinutes
+        - turnsMeetingSla
+        - turnsMissingSla
+        - slaCompliancePercentage
+        - dailyPerformance
+      properties:
+        airportCode:
+          type: string
+        turnCount:
+          type: integer
+        averageTurnMinutes:
+          type: number
+          format: double
+          description: Arithmetic mean of total turn time, rounded to 1 dp.
+        turnsMeetingSla:
+          type: integer
+        turnsMissingSla:
+          type: integer
+        slaCompliancePercentage:
+          type: number
+          format: double
+          description: turnsMeetingSla / turnCount x 100, rounded to 1 dp.
+        dailyPerformance:
+          type: array
+          items:
+            $ref: '#/components/schemas/DailyPerformance'
+    PortfolioPerformance:
+      type: object
+      required: [from, to, airports]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        airports:
+          type: array
+          items:
+            $ref: '#/components/schemas/AirportSummary'
+    AirportPerformanceDetail:
+      allOf:
+        - $ref: '#/components/schemas/AirportSummary'
+        - type: object
+          required: [from, to, turns]
+          properties:
+            from:
+              type: string
+              format: date
+            to:
+              type: string
+              format: date
+            turns:
+              type: array
+              items:
+                $ref: '#/components/schemas/Turn'
+    Turn:
+      type: object
+      required:
+        - flightNumber
+        - arrivalDateTime
+        - departureDateTime
+        - totalTurnMinutes
+        - slaTargetMinutes
+        - metSla
+        - operations
+      properties:
+        flightNumber:
+          type: string
+        arrivalDateTime:
+          type: string
+          format: date-time
+          description: Local date-time of completed arrival, no offset.
+        departureDateTime:
+          type: string
+          format: date-time
+          description: Local date-time of completed departure, no offset.
+        totalTurnMinutes:
+          type: number
+          format: double
+        slaTargetMinutes:
+          type: integer
+        metSla:
+          type: boolean
+          description: True when the unrounded total turn time is <= the SLA target.
+        operations:
+          type: array
+          items:
+            $ref: '#/components/schemas/Operation'
+    Operation:
+      type: object
+      required: [eventType, startedAt, completedAt, durationMinutes]
+      properties:
+        eventType:
+          type: string
+          enum:
+            - aircraftUnloading
+            - aircraftCleaning
+            - aircraftLoading
+            - departurePreparation
+        startedAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+        durationMinutes:
+          type: number
+          format: double
+    Problem:
+      type: object
+      description: RFC 9457 problem details (Spring `ProblemDetail`); finalised in Story 10.
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
