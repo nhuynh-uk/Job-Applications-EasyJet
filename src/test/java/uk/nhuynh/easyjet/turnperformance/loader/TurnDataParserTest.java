@@ -1,0 +1,150 @@
+package uk.nhuynh.easyjet.turnperformance.loader;
+
+import module java.base;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import tools.jackson.databind.ObjectMapper;
+
+import uk.nhuynh.easyjet.turnperformance.domain.AirportSla;
+import uk.nhuynh.easyjet.turnperformance.domain.EventState;
+import uk.nhuynh.easyjet.turnperformance.domain.EventType;
+import uk.nhuynh.easyjet.turnperformance.domain.TurnEvent;
+
+class TurnDataParserTest {
+
+	private final TurnDataParser parser = new TurnDataParser(new ObjectMapper());
+
+	@TempDir
+	Path tempDir;
+
+	@Test
+	void shouldParseSlaMarkdownTable() throws IOException {
+		Path slasFile = tempDir.resolve("airport-slas.md");
+		Files.writeString(slasFile, """
+			| Airport | Airport code | Target turn time |
+			|---|---|---:|
+			| London Gatwick | `LGW` | 40 minutes |
+			| London Luton | `LTN` | 35 minutes |
+			""");
+
+		Map<String, AirportSla> slas = parser.parseAirportSlas(slasFile);
+
+		assertThat(slas)
+			.containsEntry("LGW", new AirportSla("LGW", 40))
+			.containsEntry("LTN", new AirportSla("LTN", 35));
+	}
+
+	@Test
+	void shouldParseTurnEventsJsonKeepingLocalDateTimes() throws IOException {
+		Path eventsFile = tempDir.resolve("turn-events.json");
+		Files.writeString(eventsFile, """
+			[
+			  {
+			    "eventId": "evt-0002",
+			    "flightNumber": "EZY200",
+			    "airportCode": "LTN",
+			    "eventType": "aircraftDeparture",
+			    "state": "COMPLETED",
+			    "eventDateTime": "2026-08-03T06:36:00"
+			  },
+			  {
+			    "eventId": "evt-0001",
+			    "flightNumber": "EZY200",
+			    "airportCode": "LTN",
+			    "eventType": "aircraftArrival",
+			    "state": "COMPLETED",
+			    "eventDateTime": "2026-08-03T06:02:00"
+			  }
+			]
+			""");
+
+		List<TurnEvent> events = parser.parseTurnEvents(eventsFile);
+
+		assertThat(events).hasSize(2);
+		assertThat(events.get(0))
+			.extracting(TurnEvent::eventDateTime, TurnEvent::eventType, TurnEvent::state)
+			.containsExactly(LocalDateTime.of(2026, 8, 3, 6, 36), EventType.aircraftDeparture, EventState.COMPLETED);
+	}
+
+	@Test
+	void shouldDeduplicateIdenticalEventsByEventId() {
+		TurnEvent event = new TurnEvent(
+			"evt-001",
+			"EZY8101",
+			"LGW",
+			EventType.aircraftArrival,
+			EventState.COMPLETED,
+			LocalDateTime.of(2026, 8, 3, 6, 2)
+		);
+
+		List<TurnEvent> deduplicated = parser.deduplicateByEventId(List.of(event, event));
+
+		assertThat(deduplicated).containsExactly(event);
+	}
+
+	@Test
+	void shouldFailWhenDuplicateEventIdHasConflictingValues() {
+		TurnEvent original = new TurnEvent(
+			"evt-001",
+			"EZY8101",
+			"LGW",
+			EventType.aircraftArrival,
+			EventState.COMPLETED,
+			LocalDateTime.of(2026, 8, 3, 6, 2)
+		);
+		TurnEvent conflicting = new TurnEvent(
+			"evt-001",
+			"EZY8101",
+			"LGW",
+			EventType.aircraftArrival,
+			EventState.COMPLETED,
+			LocalDateTime.of(2026, 8, 3, 6, 3)
+		);
+
+		assertThatThrownBy(() -> parser.deduplicateByEventId(List.of(original, conflicting)))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("Conflicting duplicate eventId 'evt-001'");
+	}
+
+	@Test
+	void shouldFailClearlyWhenFilesAreMissing() {
+		Path missingFile = tempDir.resolve("missing.json");
+
+		assertThatThrownBy(() -> parser.parseTurnEvents(missingFile))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("Failed to parse turn events file");
+	}
+
+	@Test
+	void shouldFailClearlyWhenEventRecordIsInvalid() throws IOException {
+		Path invalid = tempDir.resolve("invalid.json");
+		Files.writeString(invalid, """
+			[
+			  {
+			    "eventId": "evt-1",
+			    "flightNumber": "EZY1234",
+			    "airportCode": "LGW",
+			    "eventType": "invalidType",
+			    "state": "COMPLETED",
+			    "eventDateTime": "2026-08-03T06:02:00"
+			  }
+			]
+			""");
+
+		assertThatThrownBy(() -> parser.parseTurnEvents(invalid))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("Failed to parse turn event 'evt-1'");
+	}
+}
