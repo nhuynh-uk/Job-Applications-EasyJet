@@ -9,12 +9,27 @@ permissions:
   contents: read
 
 jobs:
+  gradle-wrapper-validation:
+    name: Gradle wrapper validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Validate Gradle wrapper
+        if: ${{ hashFiles('gradlew', 'gradle/wrapper/gradle-wrapper.jar', 'gradle/wrapper/gradle-wrapper.properties') != '' }}
+        uses: gradle/actions/wrapper-validation@v6
+
+      - name: Skip wrapper validation (Gradle wrapper not present)
+        if: ${{ hashFiles('gradlew', 'gradle/wrapper/gradle-wrapper.jar', 'gradle/wrapper/gradle-wrapper.properties') == '' }}
+        run: echo "No Gradle wrapper files found. Skipping wrapper validation."
+
   backend-gradle:
     name: Backend build and tests (Gradle)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Detect Gradle project
         id: gradle
@@ -34,7 +49,7 @@ jobs:
 
       - name: Set up Gradle
         if: ${{ steps.gradle.outputs.enabled == 'true' }}
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Run backend checks
         if: ${{ steps.gradle.outputs.enabled == 'true' }}
@@ -52,7 +67,7 @@ jobs:
         shell: bash
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Detect frontend directory
         id: frontend
@@ -69,7 +84,7 @@ jobs:
 
       - name: Set up Node.js
         if: ${{ steps.frontend.outputs.dir != 'none' }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
 

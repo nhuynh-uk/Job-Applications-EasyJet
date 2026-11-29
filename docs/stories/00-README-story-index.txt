@@ -1,6 +1,6 @@
 STORY INDEX - Aircraft Turn Performance Backend
 ================================================
-Contract source: ej-interview-aircraft-turn-performance-dashboard/docs/api-contract.md
+Contract source: docs/reference/contracts/api-contract.md
 Agent guidance:  docs/AGENT_WORKFLOW.md   Assumptions: docs/ASSUMPTIONS.md
 
 Order (dependencies in brackets):

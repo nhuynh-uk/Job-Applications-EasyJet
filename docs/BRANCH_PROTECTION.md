@@ -10,6 +10,7 @@ Apply these settings in GitHub repository settings for `main`:
 
 ## Recommended required checks
 
+- PR Build and Quality / Gradle wrapper validation
 - PR Build and Quality / Backend build and tests (Gradle)
 - PR Build and Quality / Frontend test/lint/build (Node)
 - PR Security Scans / SAST (CodeQL)

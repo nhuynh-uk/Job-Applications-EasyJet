@@ -14,3 +14,11 @@ Tasks
 Acceptance criteria
  - ./gradlew test and ./gradlew bootRun work on macOS and in the Dev Container.
  - App starts on port 8080 with no AWS access.
+
+Outcome
+ - Spring Boot 4.2.0 + Java 25 + Gradle 9.9.2 scaffold generated with wrapper.
+ - `idea` plugin added and package layout created (`domain`, `loader`, `service`, `api`, `config`).
+ - Config properties added for data paths and CORS origins; default server port set to 8080.
+ - Smoke test added for `GET /actuator/health`.
+ - Verified `./gradlew test` locally and via Dev Container CLI.
+ - `bootRun` starts successfully; local port 8080 verification was blocked by an existing Docker listener on this machine, and was validated on port 18080 via runtime override.

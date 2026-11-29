@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Detect Gradle project
         id: gradle
@@ -37,7 +37,7 @@ jobs:
 
       - name: Set up Gradle
         if: ${{ steps.gradle.outputs.enabled == 'true' }}
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Build artifact
         if: ${{ steps.gradle.outputs.enabled == 'true' }}
@@ -45,7 +45,7 @@ jobs:
 
       - name: Upload artifact
         if: ${{ steps.gradle.outputs.enabled == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-jars
           path: |
