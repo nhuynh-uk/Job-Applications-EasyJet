@@ -149,6 +149,12 @@ Implemented once in `PerformanceCalculator` and shared by all endpoints:
   RFC 9457 problem document.
 - API responses carry `Cache-Control: no-cache` and an `ETag`, so clients can cache but
   revalidate cheaply (`304 Not Modified`) while the data is unchanged.
+- Problem documents have one shape everywhere: `title`, `status`, `detail`, `instance` and,
+  when available, `requestId` (the same value as the `X-Request-Id` header and the logs).
+  Errors raised outside Spring MVC are answered by a replacement `/error` controller or, for
+  requests the container rejects outright, by a Tomcat error valve.
+- Range checks live in one place (`InvalidDateRangeException.requireOrdered/requireValid`),
+  so every caller rejects a bad range the same way.
 - Airport codes in the path are **case-sensitive**, consistent with the
   contract's statement that values are case-sensitive. `lgw` is an unknown
   airport and returns `404`, as does any code without an SLA.

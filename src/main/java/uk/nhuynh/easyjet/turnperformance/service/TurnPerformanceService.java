@@ -3,9 +3,11 @@ package uk.nhuynh.easyjet.turnperformance.service;
 import module java.base;
 
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
+import java.util.TreeMap;
 
 import org.springframework.stereotype.Service;
 
@@ -14,26 +16,31 @@ import uk.nhuynh.easyjet.turnperformance.domain.AirportSla;
 import uk.nhuynh.easyjet.turnperformance.domain.AirportTimeZones;
 import uk.nhuynh.easyjet.turnperformance.domain.Turn;
 import uk.nhuynh.easyjet.turnperformance.loader.LoadedTurnData;
-import uk.nhuynh.easyjet.turnperformance.loader.TurnDataLoader;
 
 /**
  * Application entry point for the API. The source data is static, so turns are
- * reconstructed once when the service is created and every query is an in-memory
- * calculation.
+ * reconstructed once and indexed by airport and arrival date; each query then reads only
+ * the turns in its range instead of scanning the whole history.
  */
 @Service
 public class TurnPerformanceService {
 
 	private final Map<String, AirportSla> slas;
-	private final List<Turn> turns;
+	private final Map<String, NavigableMap<LocalDate, List<Turn>>> turnsByAirportAndDate = new TreeMap<>();
+	private final int turnCount;
 	private final PerformanceCalculator calculator = new PerformanceCalculator();
-
 	private final int maxRangeDays;
 
-	public TurnPerformanceService(TurnDataLoader loader, AirportTimeZones zones, AppProperties properties) {
-		LoadedTurnData data = loader.getLoadedTurnData();
+	public TurnPerformanceService(LoadedTurnData data, AirportTimeZones zones, AppProperties properties) {
 		this.slas = data.airportSlas();
-		this.turns = new TurnReconstructor(zones).reconstruct(data.events());
+		List<Turn> turns = new TurnReconstructor(zones).reconstruct(data.events());
+		for (Turn turn : turns) {
+			turnsByAirportAndDate
+				.computeIfAbsent(turn.airportCode(), unused -> new TreeMap<>())
+				.computeIfAbsent(turn.arrivalDate(), unused -> new ArrayList<>())
+				.add(turn);
+		}
+		this.turnCount = turns.size();
 		this.maxRangeDays = properties.getApi().getMaxRangeDays();
 	}
 
@@ -42,33 +49,44 @@ public class TurnPerformanceService {
 		return List.copyOf(slas.values());
 	}
 
+	/** Number of reconstructed turns held in memory. */
+	public int turnCount() {
+		return turnCount;
+	}
+
 	/**
-	 * @throws InvalidDateRangeException if {@code from} is after {@code to} or the range is too long
+	 * @throws InvalidDateRangeException if the range is reversed or longer than allowed
 	 */
 	public List<AirportPerformance> portfolioPerformance(LocalDate from, LocalDate to) {
-		requireValidRange(from, to);
-		return calculator.calculatePortfolio(slas, turns, from, to);
+		InvalidDateRangeException.requireValid(from, to, maxRangeDays);
+		List<Turn> inRange = new ArrayList<>();
+		for (String airportCode : turnsByAirportAndDate.keySet()) {
+			inRange.addAll(turnsAt(airportCode, from, to));
+		}
+		return calculator.calculatePortfolio(slas, inRange, from, to);
 	}
 
 	/**
 	 * @throws AirportNotFoundException  if the (case-sensitive) code has no SLA
-	 * @throws InvalidDateRangeException if {@code from} is after {@code to}
+	 * @throws InvalidDateRangeException if the range is reversed or longer than allowed
 	 */
 	public AirportPerformance airportPerformance(String airportCode, LocalDate from, LocalDate to) {
 		AirportSla sla = slas.get(airportCode);
 		if (sla == null) {
 			throw new AirportNotFoundException(airportCode);
 		}
-		requireValidRange(from, to);
-		return calculator.calculateAirport(airportCode, sla.targetTurnMinutes(), turns, from, to);
+		InvalidDateRangeException.requireValid(from, to, maxRangeDays);
+		return calculator.calculateAirport(
+			airportCode, sla.targetTurnMinutes(), turnsAt(airportCode, from, to), from, to);
 	}
 
-	private void requireValidRange(LocalDate from, LocalDate to) {
-		if (from.isAfter(to)) {
-			throw InvalidDateRangeException.reversed(from, to);
+	private List<Turn> turnsAt(String airportCode, LocalDate from, LocalDate to) {
+		NavigableMap<LocalDate, List<Turn>> byDate = turnsByAirportAndDate.get(airportCode);
+		if (byDate == null) {
+			return List.of();
 		}
-		if (ChronoUnit.DAYS.between(from, to) + 1 > maxRangeDays) {
-			throw InvalidDateRangeException.tooLarge(maxRangeDays);
-		}
+		List<Turn> result = new ArrayList<>();
+		byDate.subMap(from, true, to, true).values().forEach(result::addAll);
+		return result;
 	}
 }

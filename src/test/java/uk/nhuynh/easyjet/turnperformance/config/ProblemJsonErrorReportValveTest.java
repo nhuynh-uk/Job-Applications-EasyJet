@@ -59,7 +59,7 @@ class ProblemJsonErrorReportValveTest {
 		valve.report(request, response, null);
 
 		assertThat(written.toString(StandardCharsets.UTF_8)).isEqualTo(
-			"{\"type\":\"about:blank\",\"title\":\"Not Found\",\"status\":404,"
+			"{\"title\":\"Not Found\",\"status\":404,"
 				+ "\"detail\":\"The request could not be processed.\"}");
 		verify(response).setContentType("application/problem+json");
 		verify(response).finishResponse();

@@ -27,7 +27,8 @@ public class ProblemJsonErrorReportValve extends ErrorReportValve {
 		}
 		HttpStatus resolved = HttpStatus.resolve(status);
 		String title = resolved != null ? resolved.getReasonPhrase() : "Error";
-		String body = "{\"type\":\"about:blank\",\"title\":\"" + title + "\",\"status\":" + status
+		// Same shape as Spring's problem documents: "type" is omitted because it defaults to about:blank.
+		String body = "{\"title\":\"" + title + "\",\"status\":" + status
 			+ ",\"detail\":\"The request could not be processed.\"}";
 		try {
 			response.setContentType("application/problem+json");

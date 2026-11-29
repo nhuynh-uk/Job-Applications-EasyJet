@@ -27,6 +27,10 @@ public class AppProperties {
 	private final Airports airports = new Airports();
 	@Valid
 	private final Api api = new Api();
+	@Valid
+	private final Security security = new Security();
+	@Valid
+	private final RateLimit rateLimit = new RateLimit();
 
 	public Data getData() {
 		return data;
@@ -42,6 +46,14 @@ public class AppProperties {
 
 	public Api getApi() {
 		return api;
+	}
+
+	public Security getSecurity() {
+		return security;
+	}
+
+	public RateLimit getRateLimit() {
+		return rateLimit;
 	}
 
 	public static class Data {
@@ -110,6 +122,60 @@ public class AppProperties {
 
 		public void setMaxRangeDays(int maxRangeDays) {
 			this.maxRangeDays = maxRangeDays;
+		}
+	}
+
+	public static class Security {
+
+		/**
+		 * Accepted values of the X-API-Key header. Empty (the default) disables the check so the
+		 * supplied browser dashboard works locally; set it for any shared deployment.
+		 */
+		private List<String> apiKeys = new ArrayList<>();
+
+		public List<String> getApiKeys() {
+			return apiKeys;
+		}
+
+		public void setApiKeys(List<String> apiKeys) {
+			this.apiKeys = apiKeys;
+		}
+	}
+
+	public static class RateLimit {
+
+		private boolean enabled = true;
+
+		/** Sustained requests per minute allowed from one client address (also the burst size). */
+		@Min(1)
+		private int requestsPerMinute = 300;
+
+		/** Upper bound on remembered client addresses, so the limiter's own memory is bounded. */
+		@Min(1)
+		private int maxTrackedClients = 10_000;
+
+		public boolean isEnabled() {
+			return enabled;
+		}
+
+		public void setEnabled(boolean enabled) {
+			this.enabled = enabled;
+		}
+
+		public int getRequestsPerMinute() {
+			return requestsPerMinute;
+		}
+
+		public void setRequestsPerMinute(int requestsPerMinute) {
+			this.requestsPerMinute = requestsPerMinute;
+		}
+
+		public int getMaxTrackedClients() {
+			return maxTrackedClients;
+		}
+
+		public void setMaxTrackedClients(int maxTrackedClients) {
+			this.maxTrackedClients = maxTrackedClients;
 		}
 	}
 }

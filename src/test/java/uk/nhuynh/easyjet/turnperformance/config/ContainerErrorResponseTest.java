@@ -27,7 +27,7 @@ class ContainerErrorResponseTest {
 		assertThat(response).startsWith("HTTP/1.1 400");
 		assertThat(response).containsIgnoringCase("Content-Type: application/problem+json");
 		assertThat(body(response)).isEqualTo(
-			"{\"type\":\"about:blank\",\"title\":\"Bad Request\",\"status\":400,"
+			"{\"title\":\"Bad Request\",\"status\":400,"
 				+ "\"detail\":\"The request could not be processed.\"}");
 	}
 
@@ -48,6 +48,23 @@ class ContainerErrorResponseTest {
 			.doesNotContainIgnoringCase("tomcat")
 			.doesNotContainIgnoringCase("exception")
 			.doesNotContain("%zz");
+	}
+
+	@Test
+	void traceRejectedByTheContainerIsAProblemDocumentNotSpringBootsDefaultJson() throws IOException {
+		String response = rawRequest("TRACE /api/airports/slas HTTP/1.1");
+
+		assertThat(response).startsWith("HTTP/1.1 405");
+		assertThat(response).containsIgnoringCase("application/problem+json");
+		assertThat(body(response)).contains("\"status\":405").doesNotContain("timestamp");
+	}
+
+	@Test
+	void directRequestToTheErrorPathIsA404ProblemOverRealHttp() throws IOException {
+		String response = rawRequest("GET /error HTTP/1.1");
+
+		assertThat(response).startsWith("HTTP/1.1 404");
+		assertThat(body(response)).contains("\"status\":404").doesNotContain("timestamp").doesNotContain("999");
 	}
 
 	@Test
