@@ -22,7 +22,7 @@ This document records the requirements and working assumptions gathered so far f
 
 ## Technology and Architecture
 
-- **Working decision:** Java 25, Spring Boot 4, Gradle 9, and JUnit/Spring testing/Mockito.
+- **Working decision:** Java 25, Spring Boot 4, Gradle 9, JUnit/Spring testing/Mockito, and JaCoCo with an 80% line-coverage gate.
 - **Working decision:** Use the Gradle `idea` plugin for IntelliJ IDEA metadata.
 - **Working assumption:** Keep the implementation as a proportionate modular Spring application. Separate source loading, lifecycle reconstruction, performance calculation, and HTTP/API concerns.
 - **Working assumption:** Keep calculations testable outside controllers.
@@ -52,7 +52,14 @@ See [`architecture/ADR-001-data-validation-and-calculation-policy.md`](architect
 
 ## Source Locations
 
-- Solution workspace: `/Users/nam/workspace/Job-Applications-EasyJet`
-- Supplied exercise repository: <https://github.com/EasyJet-Interview/ej-interview-aircraft-turn-performance-dashboard>
-- Local exercise clone: `/Users/nam/workspace/ej-interview-aircraft-turn-performance-dashboard`
-- Awesome Copilot source clone: `/Users/nam/workspace/awesome-copilot` (separate repository; do not copy wholesale)
+- Solution repository root: `.`
+- Supplied exercise repository reference: <https://github.com/EasyJet-Interview/ej-interview-aircraft-turn-performance-dashboard>
+- In-repo copied reference brief and contracts:
+  - `docs/reference/ASSIGNMENT.md`
+  - `docs/reference/contracts/api-contract.md`
+  - `docs/reference/contracts/event-contract.md`
+- In-repo copied source data:
+  - `data/turn-events.json`
+  - `data/airport-slas.md`
+- In-repo copied supplied frontend application:
+  - `frontend/`

@@ -56,3 +56,7 @@ venv/
 
 # Dev Containers
 .devcontainer/devcontainer-lock.json
+
+# Local settings files
+frontend/.env.local
+

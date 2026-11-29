@@ -1,0 +1,112 @@
+name: Sync Exercise Assets
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  sync:
+    name: Sync from upstream exercise repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Sync assets
+        run: ./scripts/sync_exercise_assets.sh
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Backend build checks
+        id: backend-check
+        continue-on-error: true
+        run: ./gradlew --no-daemon clean check
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Frontend build checks
+        id: frontend-check
+        continue-on-error: true
+        working-directory: frontend
+        run: |
+          npm ci
+          npm test -- --watch=false
+          npm run lint
+          npm run build
+
+      - name: Create or update issue when sync validation fails
+        if: ${{ steps.backend-check.outcome == 'failure' || steps.frontend-check.outcome == 'failure' }}
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = 'Sync workflow validation failed';
+            const body = [
+              'The scheduled/manual sync workflow completed asset sync, but one or more validation checks failed.',
+              '',
+              `- Backend check: ${'${{ steps.backend-check.outcome }}'}`,
+              `- Frontend check: ${'${{ steps.frontend-check.outcome }}'}`,
+              '',
+              `Run: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+              '',
+              'Please review and fix the failure before merging sync updates.'
+            ].join('\n');
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'sync,build-failure'
+            });
+            const existing = issues.find((i) => i.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: ['sync', 'build-failure']
+              });
+            }
+
+      - name: Fail job when validation checks fail
+        if: ${{ steps.backend-check.outcome == 'failure' || steps.frontend-check.outcome == 'failure' }}
+        run: |
+          echo "Sync validation failed. See issue created by previous step."
+          exit 1
+
+      - name: Create pull request with synced assets
+        if: ${{ success() }}
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "chore: sync exercise assets from upstream"
+          title: "chore: sync exercise assets from upstream"
+          body: |
+            Automated sync from the upstream EasyJet exercise repository.
+            - Updates `data/`
+            - Updates `docs/reference/` assignment and contracts
+            - Updates `frontend/` app snapshot
+            - Refreshes `docs/reference/UPSTREAM_SNAPSHOT.md`
+          branch: chore/sync-exercise-assets
+          delete-branch: true

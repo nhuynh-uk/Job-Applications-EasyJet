@@ -9,6 +9,21 @@ permissions:
   contents: read
 
 jobs:
+  gradle-wrapper-validation:
+    name: Gradle wrapper validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Gradle wrapper
+        if: ${{ hashFiles('gradlew', 'gradle/wrapper/gradle-wrapper.jar', 'gradle/wrapper/gradle-wrapper.properties') != '' }}
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Skip wrapper validation (Gradle wrapper not present)
+        if: ${{ hashFiles('gradlew', 'gradle/wrapper/gradle-wrapper.jar', 'gradle/wrapper/gradle-wrapper.properties') == '' }}
+        run: echo "No Gradle wrapper files found. Skipping wrapper validation."
+
   backend-gradle:
     name: Backend build and tests (Gradle)
     runs-on: ubuntu-latest
