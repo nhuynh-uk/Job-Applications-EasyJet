@@ -21,6 +21,7 @@ repositories {
 
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	implementation 'org.springframework.boot:spring-boot-starter-json'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -28,6 +29,34 @@ dependencies {
 	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.compilerArgs += ['-Xlint:all', '-Werror']
+}
+
+tasks.register('verifyNoWildcardImports') {
+	group = 'verification'
+	description = 'Fails the build when wildcard imports are used in Java sources.'
+
+	doLast {
+		def wildcardImportPattern = ~/\s*import\s+(static\s+)?[^;]*\*;\s*/
+		def offenders = []
+
+		fileTree('src').matching {
+			include '**/*.java'
+		}.files.each { file ->
+			file.readLines().eachWithIndex { line, index ->
+				if ((line ==~ wildcardImportPattern) && !line.startsWith('import module ')) {
+					offenders << "${file}:${index + 1} -> ${line.trim()}"
+				}
+			}
+		}
+
+		if (!offenders.isEmpty()) {
+			throw new GradleException("Wildcard imports are not allowed:\n" + offenders.join('\n'))
+		}
+	}
 }
 
 tasks.named('test') {
@@ -62,4 +91,5 @@ tasks.named('jacocoTestCoverageVerification') {
 
 tasks.named('check') {
 	dependsOn tasks.named('jacocoTestCoverageVerification')
+	dependsOn tasks.named('verifyNoWildcardImports')
 }
