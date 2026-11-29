@@ -13,7 +13,7 @@ supplied application and was not reviewed beyond running its checks.
 | CORS | Only GET and OPTIONS; allowed origins are an explicit configurable list (default `http://localhost:5173`), never `*`. Unknown origins and other methods are refused. Error responses carry the CORS headers so the browser can read them. |
 | Actuator | Only the default `/actuator/health` is exposed, without details. |
 | Secrets | No credentials, tokens or keys in source or configuration. AWS configuration is documented as deployment-only (`docs/AWS_CONFIGURATION.md`). |
-| Data integrity | Source files are read-only inputs and never written. Conflicting duplicate events, incomplete lifecycles and unparseable SLA rows stop startup instead of producing wrong results (ADR-001). |
+| Data integrity | Source files are read-only inputs and never written. Conflicting duplicate events, incomplete lifecycles and unparseable SLA rows stop startup instead of producing wrong results (ADR-002, ADR-004). |
 | Dependencies | Runtime dependencies are the four Spring Boot 4.2.0 starters only. `swagger-parser` is test-scope. The repository's PR workflow already runs dependency review and CodeQL. An offline CVE database scan was **not** run locally. |
 | Denial of service | Data is fixed at startup and queries are O(turns). Date ranges are capped at 366 days and repeated parameters are rejected. There is no rate limiting (out of scope for this exercise). |
 | Authentication | Optional shared API key (`APP_SECURITY_API_KEYS`, `X-API-Key`), compared in constant time and never logged; off by default so the supplied browser dashboard works locally. CORS preflight and `/actuator/health` stay open. A real deployment should use OAuth2/OIDC at a gateway. |

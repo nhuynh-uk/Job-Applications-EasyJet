@@ -18,7 +18,7 @@ import uk.nhuynh.easyjet.turnperformance.domain.TurnEvent;
 import uk.nhuynh.easyjet.turnperformance.domain.TurnOperation;
 
 /**
- * Groups already-deduplicated events into turns (ADR-001).
+ * Groups already-deduplicated events into turns (ADR-003).
  *
  * <p>Every event is first resolved to a moment in time in its airport's zone, so ordering
  * and durations are correct across daylight-saving changes. Events for one flight at one

@@ -41,7 +41,7 @@ Parameter names, secret names, region and IAM roles have **not** been chosen.
    ```
 
    Do not use the `optional:` prefix in production: a missing parameter set should
-   stop startup, consistent with the fail-fast policy in ADR-001.
+   stop startup, consistent with the fail-fast policy in ADR-004.
 3. Run with `SPRING_PROFILES_ACTIVE=aws`. Parameter names map to properties
    (`/turn-performance/prod/app.cors.allowed-origins` -> `app.cors.allowed-origins`).
 4. Grant the task or instance role least privilege: `ssm:GetParametersByPath` on that

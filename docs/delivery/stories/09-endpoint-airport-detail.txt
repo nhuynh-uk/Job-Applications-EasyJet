@@ -1,0 +1,11 @@
+STORY 09 - GET /api/airports/{code}/performance?from=&to=
+
+As the frontend, I want airport detail including turns and operations.
+
+Tasks
+ - Same summary as story 07 plus a turns array with operations.
+ - Unknown airport returns 404; document the airport code case rule.
+ - Contract and integration tests.
+
+Acceptance criteria
+ - Output matches the contract; turn and operation durations verified against data.

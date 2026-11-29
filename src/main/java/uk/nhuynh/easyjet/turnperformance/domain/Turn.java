@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * A reconstructed aircraft turn. Times are in the airport's zone; durations are exact
  * elapsed time between the underlying instants (so correct across daylight-saving changes)
- * and rounding is applied only when results are exposed (see ADR-001).
+ * and rounding is applied only when results are exposed (see ADR-006).
  *
  * @param arrivalDateTime   completed aircraftArrival, in the airport's zone
  * @param departureDateTime completed aircraftDeparture, in the airport's zone
