@@ -96,6 +96,9 @@ jobs:
           echo "Sync validation failed. See issue created by previous step."
           exit 1
 
+      - name: Remove generated frontend artifacts
+        run: rm -rf frontend/node_modules frontend/dist
+
       - name: Create pull request with synced assets
         if: ${{ success() }}
         uses: peter-evans/create-pull-request@v7
