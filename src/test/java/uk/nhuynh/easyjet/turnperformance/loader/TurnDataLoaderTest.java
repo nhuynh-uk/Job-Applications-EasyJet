@@ -15,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 import tools.jackson.databind.ObjectMapper;
 
 import uk.nhuynh.easyjet.turnperformance.config.AppProperties;
+import uk.nhuynh.easyjet.turnperformance.testsupport.TestTimeZones;
 
 class TurnDataLoaderTest {
 
@@ -27,7 +28,7 @@ class TurnDataLoaderTest {
 		TurnDataLoader loader = new TurnDataLoader(
 			appProperties,
 			new TurnDataParser(new ObjectMapper()),
-			new TurnLifecycleValidator()
+			new TurnLifecycleValidator(TestTimeZones.ALL)
 		);
 
 		assertThatThrownBy(loader::getLoadedTurnData)
@@ -144,7 +145,7 @@ class TurnDataLoaderTest {
 		TurnDataLoader loader = new TurnDataLoader(
 			appProperties,
 			new TurnDataParser(new ObjectMapper()),
-			new TurnLifecycleValidator()
+			new TurnLifecycleValidator(TestTimeZones.ALL)
 		);
 
 		loader.loadAtStartup();
@@ -182,7 +183,7 @@ class TurnDataLoaderTest {
 		TurnDataLoader loader = new TurnDataLoader(
 			appProperties,
 			new TurnDataParser(new ObjectMapper()),
-			new TurnLifecycleValidator()
+			new TurnLifecycleValidator(TestTimeZones.ALL)
 		);
 
 		assertThatThrownBy(loader::loadAtStartup)

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import uk.nhuynh.easyjet.turnperformance.service.AirportNotFoundException;
 import uk.nhuynh.easyjet.turnperformance.service.InvalidDateRangeException;
@@ -41,10 +42,26 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
 	}
 
+	@ExceptionHandler(RepeatedParameterException.class)
+	public ProblemDetail repeatedParameter(RepeatedParameterException exception) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, exception.getMessage());
+	}
+
 	@ExceptionHandler(Exception.class)
 	public ProblemDetail unexpected(Exception exception) {
 		log.error("Unhandled exception while processing request", exception);
 		return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred.");
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleNoResourceFoundException(
+		NoResourceFoundException exception,
+		HttpHeaders headers,
+		HttpStatusCode status,
+		WebRequest request
+	) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "No endpoint matches this path.");
+		return handleExceptionInternal(exception, problem, headers, status, request);
 	}
 
 	@Override

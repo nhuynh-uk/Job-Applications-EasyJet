@@ -3,12 +3,15 @@ package uk.nhuynh.easyjet.turnperformance.service;
 import module java.base;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;
 
+import uk.nhuynh.easyjet.turnperformance.config.AppProperties;
 import uk.nhuynh.easyjet.turnperformance.domain.AirportSla;
+import uk.nhuynh.easyjet.turnperformance.domain.AirportTimeZones;
 import uk.nhuynh.easyjet.turnperformance.domain.Turn;
 import uk.nhuynh.easyjet.turnperformance.loader.LoadedTurnData;
 import uk.nhuynh.easyjet.turnperformance.loader.TurnDataLoader;
@@ -25,10 +28,13 @@ public class TurnPerformanceService {
 	private final List<Turn> turns;
 	private final PerformanceCalculator calculator = new PerformanceCalculator();
 
-	public TurnPerformanceService(TurnDataLoader loader) {
+	private final int maxRangeDays;
+
+	public TurnPerformanceService(TurnDataLoader loader, AirportTimeZones zones, AppProperties properties) {
 		LoadedTurnData data = loader.getLoadedTurnData();
 		this.slas = data.airportSlas();
-		this.turns = new TurnReconstructor().reconstruct(data.events());
+		this.turns = new TurnReconstructor(zones).reconstruct(data.events());
+		this.maxRangeDays = properties.getApi().getMaxRangeDays();
 	}
 
 	/** SLA definitions in source-file order. */
@@ -37,7 +43,7 @@ public class TurnPerformanceService {
 	}
 
 	/**
-	 * @throws InvalidDateRangeException if {@code from} is after {@code to}
+	 * @throws InvalidDateRangeException if {@code from} is after {@code to} or the range is too long
 	 */
 	public List<AirportPerformance> portfolioPerformance(LocalDate from, LocalDate to) {
 		requireValidRange(from, to);
@@ -57,9 +63,12 @@ public class TurnPerformanceService {
 		return calculator.calculateAirport(airportCode, sla.targetTurnMinutes(), turns, from, to);
 	}
 
-	private static void requireValidRange(LocalDate from, LocalDate to) {
+	private void requireValidRange(LocalDate from, LocalDate to) {
 		if (from.isAfter(to)) {
-			throw new InvalidDateRangeException(from, to);
+			throw InvalidDateRangeException.reversed(from, to);
+		}
+		if (ChronoUnit.DAYS.between(from, to) + 1 > maxRangeDays) {
+			throw InvalidDateRangeException.tooLarge(maxRangeDays);
 		}
 	}
 }

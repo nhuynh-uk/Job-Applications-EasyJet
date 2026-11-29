@@ -17,6 +17,7 @@ import uk.nhuynh.easyjet.turnperformance.domain.AirportSla;
 import uk.nhuynh.easyjet.turnperformance.domain.Turn;
 import uk.nhuynh.easyjet.turnperformance.domain.TurnEvent;
 import uk.nhuynh.easyjet.turnperformance.service.TurnReconstructor;
+import uk.nhuynh.easyjet.turnperformance.testsupport.TestTimeZones;
 
 /**
  * Pins the findings of the supplied-data audit (ADR-001) so that a changed or
@@ -36,7 +37,7 @@ class SuppliedDataQualityTest {
 		slas = PARSER.parseAirportSlas(Path.of("data/airport-slas.md"));
 		raw = PARSER.parseTurnEvents(Path.of("data/turn-events.json"));
 		unique = PARSER.deduplicateByEventId(raw);
-		turns = new TurnReconstructor().reconstruct(unique);
+		turns = new TurnReconstructor(TestTimeZones.ALL).reconstruct(unique);
 	}
 
 	@Test

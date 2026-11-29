@@ -7,6 +7,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAccessor;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -32,6 +36,12 @@ public class TurnDataParser {
 		Pattern.compile("^\\|\\s*[^|]+\\|\\s*`([A-Z]{3})`\\s*\\|\\s*(\\d+)\\s+minutes\\s*\\|\\s*$");
 
 	private static final Pattern TABLE_DIVIDER_PATTERN = Pattern.compile("^\\|[\\s:|-]+\\|?\\s*$");
+
+	/**
+	 * Airport-local date-time (the contract's form) or, when a source supplies one, a
+	 * date-time with a UTC offset, which is then authoritative.
+	 */
+	private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ISO_DATE_TIME;
 
 	private final ObjectMapper objectMapper;
 
@@ -106,13 +116,20 @@ public class TurnDataParser {
 			String eventDateTime = requireNonBlank(jsonRecord.eventDateTime(), "eventDateTime", index, eventsPath);
 
 			try {
+				TemporalAccessor timestamp = TIMESTAMP.parseBest(
+					eventDateTime, OffsetDateTime::from, LocalDateTime::from);
+				LocalDateTime local = timestamp instanceof OffsetDateTime withOffset
+					? withOffset.toLocalDateTime()
+					: (LocalDateTime) timestamp;
+				ZoneOffset offset = timestamp instanceof OffsetDateTime withOffset ? withOffset.getOffset() : null;
 				parsed.add(new TurnEvent(
 					eventId,
 					flightNumber,
 					airportCode,
 					EventType.valueOf(eventType),
 					EventState.valueOf(state),
-					LocalDateTime.parse(eventDateTime)
+					local,
+					offset
 				));
 			} catch (RuntimeException exception) {
 				throw new IllegalStateException(
