@@ -1,0 +1,13 @@
+STORY 10 - Error handling and CORS
+Agent: Principal software engineer / security-best-practices
+
+As the frontend, I want consistent errors and cross-origin access.
+
+Tasks
+ - ProblemDetail responses: 400 for missing, malformed or reversed dates;
+   404 for an unknown airport.
+ - Never leak stack traces; log server-side.
+ - CORS allowing http://localhost:5173 (configurable).
+
+Acceptance criteria
+ - Tests for each error case and a CORS preflight.

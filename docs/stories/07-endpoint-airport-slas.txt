@@ -1,0 +1,11 @@
+STORY 07 - GET /api/airports/slas
+Agent: Principal software engineer
+
+As the frontend, I want the airport SLA targets.
+
+Tasks
+ - Implement the endpoint exactly per docs/api-contract.md.
+ - WebMvcTest/MockMvc contract test of the JSON shape.
+
+Acceptance criteria
+ - Response matches contract field names and types for all five airports.

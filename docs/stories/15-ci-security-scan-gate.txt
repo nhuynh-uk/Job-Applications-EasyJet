@@ -1,0 +1,17 @@
+STORY 15 - PR security scanning gate
+Agent: se-security-reviewer / se-gitops-ci-specialist
+
+As the owner, I want baseline security scans on pull requests to main
+so that common vulnerabilities are found before merge.
+
+Tasks
+ - Run SAST, SCA, secrets scanning, container image scanning and IaC scanning.
+ - Publish SARIF reports where supported.
+ - Keep image scanning conditional on Dockerfile presence.
+
+Acceptance criteria
+ - Security workflow runs on PRs to main and reports findings in CI/security UI.
+ - Missing Dockerfile does not fail the workflow.
+
+Dependencies
+ - Story 14.

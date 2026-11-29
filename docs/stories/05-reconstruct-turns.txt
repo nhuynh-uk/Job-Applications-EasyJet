@@ -1,0 +1,16 @@
+STORY 05 - Reconstruct turns
+Agent: Principal software engineer (test first)
+
+As the API, I want events grouped into turns with operations
+so that metrics can be computed per turn.
+
+Tasks
+ - Group by turn identity (flightNumber + airportCode + arrival local date).
+ - Arrival and departure come from completed aircraftArrival / aircraftDeparture.
+ - Operation duration = minutes from STARTED to COMPLETED.
+ - Apply the malformed/incomplete rule from story 01 (explicit, not silent).
+ - Handle unsorted input and flight numbers reused across days.
+
+Acceptance criteria
+ - Tests cover complete turns, out-of-order events, reused flight numbers,
+   missing events and conflicting duplicates.

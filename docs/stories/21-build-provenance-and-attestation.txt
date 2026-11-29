@@ -1,0 +1,17 @@
+STORY 21 - Build provenance and attestation
+Agent: se-gitops-ci-specialist / se-security-reviewer
+
+As the owner, I want signed provenance attestations for build artifacts
+so that artifact origin and integrity can be verified.
+
+Tasks
+ - Generate GitHub build provenance attestations for release artifacts.
+ - Store or publish attestations with release outputs.
+ - Document how provenance is verified.
+
+Acceptance criteria
+ - Release artifacts have associated provenance attestations.
+ - Verification steps are documented for reviewers.
+
+Dependencies
+ - Story 20.

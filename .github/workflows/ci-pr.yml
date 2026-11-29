@@ -1,0 +1,82 @@
+name: PR Build and Quality
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  backend-gradle:
+    name: Backend build and tests (Gradle)
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('gradlew', '**/build.gradle', '**/build.gradle.kts') != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run backend checks
+        run: ./gradlew --no-daemon clean test
+
+  frontend-node:
+    name: Frontend test/lint/build (Node)
+    runs-on: ubuntu-latest
+    if: ${{ hashFiles('package.json', 'src/package.json', 'frontend/package.json') != '' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            src/package-lock.json
+            frontend/package-lock.json
+
+      - name: Detect frontend directory
+        id: frontend
+        run: |
+          if [[ -f "package.json" ]]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+          elif [[ -f "src/package.json" ]]; then
+            echo "dir=src" >> "$GITHUB_OUTPUT"
+          elif [[ -f "frontend/package.json" ]]; then
+            echo "dir=frontend" >> "$GITHUB_OUTPUT"
+          else
+            echo "No frontend package.json found"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        working-directory: ${{ steps.frontend.outputs.dir }}
+        run: npm ci
+
+      - name: Run frontend tests
+        working-directory: ${{ steps.frontend.outputs.dir }}
+        run: npm test -- --watch=false
+
+      - name: Run frontend lint
+        working-directory: ${{ steps.frontend.outputs.dir }}
+        run: npm run lint
+
+      - name: Run frontend build
+        working-directory: ${{ steps.frontend.outputs.dir }}
+        run: npm run build
+
