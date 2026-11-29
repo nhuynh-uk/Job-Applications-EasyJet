@@ -60,3 +60,6 @@ venv/
 # Local settings files
 frontend/.env.local
 
+# Generated frontend artifacts
+frontend/node_modules/
+frontend/dist/
