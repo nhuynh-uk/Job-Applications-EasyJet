@@ -82,10 +82,11 @@ SBOM) and every frontend package (from the lockfile) against
 
 ## Dependabot
 
-`.github/dependabot.yml` checks GitHub Actions, Gradle and the frontend's npm packages every
-Monday, with at most 5 open PRs per ecosystem. Minor and patch updates are grouped into one
-PR per ecosystem; Spring Boot updates form their own group; major updates arrive
-individually. Security updates (for known vulnerabilities) are enabled in repository
+`.github/dependabot.yml` checks GitHub Actions and Gradle every Monday, with at most 5 open
+PRs per ecosystem. Minor and patch updates are grouped into one PR per ecosystem; Spring Boot
+updates form their own group; major updates arrive individually. The frontend's npm packages
+are deliberately excluded: `frontend/` is the supplied application, synced from the upstream
+exercise repository by `sync-exercise-assets.yml`, so its dependency versions follow upstream. Security updates (for known vulnerabilities) are enabled in repository
 settings and are not grouped. Dependabot PRs go to `main`, so they run every workflow above.
 GitHub gives workflows triggered by Dependabot a read-only token, so if the CodeQL or
 Checkov SARIF upload is refused on those PRs the analysis still runs, and the Security tab
