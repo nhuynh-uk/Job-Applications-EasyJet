@@ -27,7 +27,7 @@ This document records the requirements and working assumptions gathered so far f
 - **Working assumption:** Keep the implementation as a proportionate modular Spring application. Separate source loading, lifecycle reconstruction, performance calculation, and HTTP/API concerns.
 - **Working assumption:** Keep calculations testable outside controllers.
 - **Working assumption:** Avoid a database, queues, caching, and distributed deployment for this static-data take-home unless a demonstrated need arises.
-- **Working assumption:** Use timestamps as airport-local ISO date-times without timezone conversion.
+- **Working decision:** Timestamps are airport-local ISO date-times. Each airport has a configured IANA time zone and durations are computed between real moments in time, so daylight-saving changes cannot distort them (ADR-001). An explicit offset in a source timestamp is honoured.
 - **Working assumption:** Treat the supplied source repository as a separate input repository. Do not copy its contents wholesale into the solution repository; use its `data/` files without modifying them.
 
 ## Data and Error-Handling Decisions

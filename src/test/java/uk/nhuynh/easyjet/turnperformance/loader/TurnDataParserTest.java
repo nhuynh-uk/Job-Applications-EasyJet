@@ -243,18 +243,34 @@ class TurnDataParserTest {
 	}
 
 	@Test
-	void shouldRejectTimestampsWithTimezoneOffsetsRatherThanConvertingThem() throws IOException {
-		Path invalid = tempDir.resolve("offset.json");
+	void shouldKeepAnExplicitOffsetWhenTheSourceSuppliesOne() throws IOException {
+		Path file = tempDir.resolve("offset.json");
+		Files.writeString(file, """
+			[
+			  {"eventId": "evt-1", "flightNumber": "EZY1", "airportCode": "LGW",
+			   "eventType": "aircraftArrival", "state": "COMPLETED", "eventDateTime": "2026-10-25T01:30:00+01:00"},
+			  {"eventId": "evt-2", "flightNumber": "EZY1", "airportCode": "LGW",
+			   "eventType": "aircraftArrival", "state": "COMPLETED", "eventDateTime": "2026-10-25T01:30:00Z"},
+			  {"eventId": "evt-3", "flightNumber": "EZY1", "airportCode": "LGW",
+			   "eventType": "aircraftArrival", "state": "COMPLETED", "eventDateTime": "2026-10-25T01:30:00"}
+			]
+			""");
+
+		List<TurnEvent> events = parser.parseTurnEvents(file);
+
+		assertThat(events).extracting(TurnEvent::offset)
+			.containsExactly(java.time.ZoneOffset.ofHours(1), java.time.ZoneOffset.UTC, null);
+		assertThat(events).extracting(TurnEvent::eventDateTime)
+			.containsOnly(LocalDateTime.of(2026, 10, 25, 1, 30));
+	}
+
+	@Test
+	void shouldStillRejectMalformedTimestamps() throws IOException {
+		Path invalid = tempDir.resolve("bad-time.json");
 		Files.writeString(invalid, """
 			[
-			  {
-			    "eventId": "evt-1",
-			    "flightNumber": "EZY1234",
-			    "airportCode": "LGW",
-			    "eventType": "aircraftArrival",
-			    "state": "COMPLETED",
-			    "eventDateTime": "2026-08-03T06:02:00Z"
-			  }
+			  {"eventId": "evt-1", "flightNumber": "EZY1", "airportCode": "LGW",
+			   "eventType": "aircraftArrival", "state": "COMPLETED", "eventDateTime": "03/08/2026 06:02"}
 			]
 			""");
 
