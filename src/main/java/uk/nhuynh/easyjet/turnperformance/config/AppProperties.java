@@ -8,6 +8,7 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 
@@ -15,7 +16,9 @@ import jakarta.validation.constraints.NotEmpty;
 @ConfigurationProperties(prefix = "app")
 public class AppProperties {
 
+	@Valid
 	private final Data data = new Data();
+	@Valid
 	private final Cors cors = new Cors();
 
 	public Data getData() {
