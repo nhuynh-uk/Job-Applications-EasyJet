@@ -30,4 +30,27 @@ class AppPropertiesTest {
 
 		assertThat(properties.getCors().getAllowedOrigins()).containsExactlyElementsOf(origins);
 	}
+
+	@Test
+	void shouldStoreSecurityAndRateLimitSettings() {
+		AppProperties properties = new AppProperties();
+
+		properties.getSecurity().setApiKeys(List.of("k1"));
+		properties.getRateLimit().setEnabled(false);
+		properties.getRateLimit().setRequestsPerMinute(5);
+		properties.getRateLimit().setMaxTrackedClients(9);
+
+		assertThat(properties.getSecurity().getApiKeys()).containsExactly("k1");
+		assertThat(properties.getRateLimit().isEnabled()).isFalse();
+		assertThat(properties.getRateLimit().getRequestsPerMinute()).isEqualTo(5);
+		assertThat(properties.getRateLimit().getMaxTrackedClients()).isEqualTo(9);
+	}
+
+	@Test
+	void rateLimitingIsOnByDefault() {
+		AppProperties.RateLimit defaults = new AppProperties().getRateLimit();
+
+		assertThat(defaults.isEnabled()).isTrue();
+		assertThat(defaults.getRequestsPerMinute()).isEqualTo(300);
+	}
 }

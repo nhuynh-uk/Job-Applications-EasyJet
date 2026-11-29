@@ -70,6 +70,11 @@ credentials are needed ([deployment notes](docs/AWS_CONFIGURATION.md)).
 | SLA file | `APP_DATA_SLAS_PATH` | `data/airport-slas.md` |
 | Allowed CORS origins (comma-separated) | `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:5173` |
 | Port | `SERVER_PORT` | `8080` |
+| Longest date range per request (days) | `APP_API_MAX_RANGE_DAYS` | `366` |
+| Accepted `X-API-Key` values (comma-separated; empty disables the check) | `APP_SECURITY_API_KEYS` | empty |
+| Per-client rate limit on `/api/**` (requests/minute) | `APP_RATE_LIMIT_REQUESTS_PER_MINUTE` | `300` |
+| Rate limiting on or off | `APP_RATE_LIMIT_ENABLED` | `true` |
+| Airport time zones | `app.airports.time-zones[CODE]` in `application.properties` | London for LGW, LTN, MAN, BRS; Amsterdam for AMS |
 
 ## API
 
@@ -82,15 +87,18 @@ Swagger Editor or Postman).
 | `GET /api/airports/performance?from=&to=` | One summary per airport with turns in the range: turn count, average turn time, SLA counts and compliance, daily performance. |
 | `GET /api/airports/{airportCode}/performance?from=&to=` | The same summary plus every turn with its four operations. |
 
-`from` and `to` are required, inclusive `YYYY-MM-DD` dates. Errors are
+`from` and `to` are required, inclusive `YYYY-MM-DD` dates, given once each and at most 366 days apart. Errors are
 [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem documents: `400` for a missing,
 malformed or reversed range, `404` for an unknown airport (codes are case-sensitive, so
-`lgw` is unknown). A valid range with no turns returns `200` with empty collections.
+`lgw` is unknown), `429` with `Retry-After` when a client exceeds the rate limit, and `401` when API
+keys are configured and none is sent. Every problem includes `instance` and a `requestId` that matches
+the `X-Request-Id` response header and the logs. A valid range with no turns returns `200` with empty
+collections.
 
 ## Testing
 
 ```bash
-./gradlew clean build     # compile, 126 tests, 80% coverage gate, wildcard-import check
+./gradlew clean build     # compile, 223 tests, 80% coverage gate, wildcard-import check
 cd frontend && npm test && npm run lint && npm run build     # without a .env.local file
 ```
 
@@ -101,7 +109,7 @@ cd frontend && npm test && npm run lint && npm run build     # without a .env.lo
 | Integration tests | The real application and the real data files, with expected values computed independently in a separate script (for example LGW: 28 turns, 27 meeting SLA, 34.8 min average). Errors, CORS preflight and no-leak behaviour are covered too. |
 | Browser check | The supplied dashboard was driven through every airport and several date ranges against the running backend, with no failed API calls. |
 
-Coverage is 396 of 398 lines and 106 of 106 branches; only the `main` method is uncovered.
+Coverage is 695 of 697 lines and 232 of 238 branches; only the `main` method is fully uncovered.
 
 ## Architecture
 
@@ -154,6 +162,11 @@ The decisions that matter, with their reasoning in
 - **A turn is identified by flight + airport + arrival date.** Flight numbers are reused every
   day, and events arrive out of order, so events are sorted per flight and split at each
   completed departure. A turn is reported on its arrival date, even if it ends after midnight.
+- **Daylight-saving safe.** Timestamps carry no offset, so each airport has a configured time zone and every
+  event is resolved to a real moment in time before any arithmetic. A turn spanning a clock change is measured
+  correctly (30 minutes, not 90), a time that never happened or happened twice is rejected rather than guessed,
+  and a source that supplies an offset is honoured. The August data never crosses a change, but the service
+  does not depend on that.
 - **Exact maths, rounded last.** SLA comparison and averages use exact seconds, and published
   values are rounded once to one decimal place (HALF_UP). A 40m01s turn shows `40.0` but
   correctly misses a 40-minute target, and five turns in the data land exactly on their target
@@ -162,6 +175,10 @@ The decisions that matter, with their reasoning in
   have one job. All three endpoints share one tested calculator.
 - **Errors as problem documents.** Every failure, including unexpected ones, is an RFC 9457 body.
   Unexpected exceptions are logged in full and returned generically, so no internals leak.
+- **Operable.** Every request gets a correlation id (`X-Request-Id`, reused from a gateway when safe)
+  that appears in an access-log line, in every log line for that request and in error bodies.
+  `/actuator/metrics` exposes request metrics plus data-quality gauges such as the number of
+  collapsed duplicate events. In a deployment, serve actuator on a separate internal port.
 - **Contract kept honest.** The OpenAPI file is checked against the real responses in tests.
 
 Assumptions are listed in [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), and the security review
@@ -172,9 +189,11 @@ in [docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md).
 Deliberate limits for a take-home:
 
 - Data is loaded once at startup; changing the files needs a restart.
-- No authentication, TLS or rate limiting. The data is non-sensitive and the API is read-only,
-  but a real deployment would need all three.
+- Authentication is an optional shared API key (off by default so the browser dashboard works
+  locally) and rate limiting is per instance. A real deployment would put OAuth2/OIDC, TLS and
+  distributed rate limiting at a gateway in front of the service.
 - `dailyPerformance` lists only dates that have turns, rather than zero-filled days.
+- Overlap/gap clock times without an offset are rejected at startup rather than resolved by guessing.
 
 With more time I would:
 

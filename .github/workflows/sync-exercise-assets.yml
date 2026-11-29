@@ -22,7 +22,7 @@ jobs:
         run: ./scripts/sync_exercise_assets.sh
 
       - name: Set up Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '25'
@@ -101,7 +101,7 @@ jobs:
 
       - name: Create pull request with synced assets
         if: ${{ success() }}
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           commit-message: "chore: sync exercise assets from upstream"
           title: "chore: sync exercise assets from upstream"
