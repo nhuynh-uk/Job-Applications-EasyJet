@@ -120,6 +120,31 @@ Invalid or incomplete source data causes application startup to fail with a
 specific validation error. Invalid turns must not be silently omitted from
 performance results.
 
+### Aggregation rules
+
+Implemented once in `PerformanceCalculator` and shared by all endpoints:
+
+- A turn is attributed to the local date of its completed arrival; the `from`
+  and `to` dates are both inclusive. A turn that crosses midnight belongs only
+  to its arrival date.
+- `averageTurnMinutes` is the mean of exact (unrounded) durations. Averaging
+  already-rounded values would drift, so rounding happens last.
+- `slaCompliancePercentage` is `turnsMeetingSla / turnCount x 100`.
+- `dailyPerformance` lists only dates that have turns, in ascending order.
+  Days without turns are omitted rather than reported as zero-turn rows.
+- An empty range gives zero counts, `0.0` averages and percentages, and empty
+  collections. The portfolio result lists only airports that have turns.
+
+### API input rules
+
+- `from` and `to` are required `YYYY-MM-DD` dates (not `2026-8-3` or `03/08/2026`);
+  a missing or malformed value, or `from` after `to`, returns `400`.
+- Airport codes in the path are **case-sensitive**, consistent with the
+  contract's statement that values are case-sensitive. `lgw` is an unknown
+  airport and returns `404`, as does any code without an SLA.
+- A valid range with no turns returns `200` with empty collections.
+- Domain errors are returned as RFC 9457 `ProblemDetail` responses.
+
 ### Time and rounding
 
 - Parse timestamps as `LocalDateTime`; do not apply timezone conversion.

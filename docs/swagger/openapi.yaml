@@ -82,12 +82,15 @@ paths:
       description: >
         The airport summary plus every turn for that airport in the inclusive
         date range. A valid range with no turns returns zero counts and empty
-        `dailyPerformance` and `turns` arrays.
+        `dailyPerformance` and `turns` arrays. `dailyPerformance` lists only
+        dates that have turns, in ascending order.
       parameters:
         - name: airportCode
           in: path
           required: true
-          description: Airport code, one of those returned by `/api/airports/slas`.
+          description: >
+            Airport code, one of those returned by `/api/airports/slas`. Codes are
+            case-sensitive, so `lgw` is an unknown airport (404).
           schema:
             type: string
             example: LGW

@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -78,7 +79,8 @@ public class TurnDataParser {
 			throw new IllegalStateException("No SLA rows were parsed from file: " + slasPath);
 		}
 
-		return Map.copyOf(slasByAirport);
+		// Keep file order so the SLA endpoint is deterministic.
+		return Collections.unmodifiableMap(slasByAirport);
 	}
 
 	public List<TurnEvent> parseTurnEvents(Path eventsPath) {
