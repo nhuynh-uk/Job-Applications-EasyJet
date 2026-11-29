@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -20,10 +22,11 @@ import uk.nhuynh.easyjet.turnperformance.domain.EventType;
 import uk.nhuynh.easyjet.turnperformance.domain.Turn;
 import uk.nhuynh.easyjet.turnperformance.domain.TurnEvent;
 import uk.nhuynh.easyjet.turnperformance.loader.TurnDataParser;
+import uk.nhuynh.easyjet.turnperformance.testsupport.TestTimeZones;
 
 class TurnReconstructorTest {
 
-	private final TurnReconstructor reconstructor = new TurnReconstructor();
+	private final TurnReconstructor reconstructor = new TurnReconstructor(TestTimeZones.ALL);
 	private int sequence;
 
 	@Test
@@ -34,8 +37,8 @@ class TurnReconstructorTest {
 		Turn turn = turns.getFirst();
 		assertThat(turn.flightNumber()).isEqualTo("EZY8101");
 		assertThat(turn.airportCode()).isEqualTo("LGW");
-		assertThat(turn.arrivalDateTime()).isEqualTo(LocalDateTime.parse("2026-08-03T06:02:00"));
-		assertThat(turn.departureDateTime()).isEqualTo(LocalDateTime.parse("2026-08-03T06:36:00"));
+		assertThat(turn.arrivalDateTime().toLocalDateTime()).isEqualTo(LocalDateTime.parse("2026-08-03T06:02:00"));
+		assertThat(turn.departureDateTime().toLocalDateTime()).isEqualTo(LocalDateTime.parse("2026-08-03T06:36:00"));
 		assertThat(turn.arrivalDate()).isEqualTo(LocalDate.parse("2026-08-03"));
 		assertThat(turn.totalDuration()).isEqualTo(Duration.ofMinutes(34));
 		assertThat(turn.operations()).extracting(op -> op.eventType())
@@ -297,6 +300,162 @@ class TurnReconstructorTest {
 		assertThat(events).hasSize(1400);
 		assertThat(turns).hasSize(140);
 		assertThat(turns).allSatisfy(turn -> assertThat(turn.operations()).hasSize(4));
+	}
+
+	// ---- daylight saving ----
+
+	@Test
+	void measuresRealElapsedTimeWhenClocksGoForwardDuringATurn() {
+		// UK clocks jump from 01:00 to 02:00 on 2026-03-29. Local readings differ by 90 minutes;
+		// 30 real minutes passed (00:50 GMT = 00:50Z, 02:20 BST = 01:20Z).
+		List<TurnEvent> events = lifecycle("EZY1", "LGW", null,
+			"2026-03-29T00:50:00", "2026-03-29T00:51:00", "2026-03-29T00:55:00", "2026-03-29T00:56:00",
+			"2026-03-29T02:05:00", "2026-03-29T02:06:00", "2026-03-29T02:12:00", "2026-03-29T02:13:00",
+			"2026-03-29T02:16:00", "2026-03-29T02:20:00");
+
+		Turn turn = reconstructor.reconstruct(events).getFirst();
+
+		assertThat(turn.totalDuration()).isEqualTo(Duration.ofMinutes(30));
+		assertThat(turn.operations().get(1).duration()).isEqualTo(Duration.ofMinutes(9));
+		assertThat(turn.arrivalDate()).isEqualTo(LocalDate.parse("2026-03-29"));
+	}
+
+	@Test
+	void measuresRealElapsedTimeWhenClocksGoBackDuringATurn() {
+		// UK clocks go back from 02:00 to 01:00 on 2026-10-25. 00:50 BST = 23:50Z, 02:20 GMT = 02:20Z:
+		// 150 real minutes although the local readings differ by 90.
+		List<TurnEvent> events = lifecycle("EZY1", "LGW", null,
+			"2026-10-25T00:50:00", "2026-10-25T00:52:00", "2026-10-25T00:58:00", "2026-10-25T00:59:00",
+			"2026-10-25T02:05:00", "2026-10-25T02:06:00", "2026-10-25T02:12:00", "2026-10-25T02:13:00",
+			"2026-10-25T02:16:00", "2026-10-25T02:20:00");
+
+		Turn turn = reconstructor.reconstruct(events).getFirst();
+
+		assertThat(turn.totalDuration()).isEqualTo(Duration.ofMinutes(150));
+		assertThat(turn.operations().get(1).duration()).isEqualTo(Duration.ofMinutes(126));
+	}
+
+	@Test
+	void rejectsALocalTimeInsideTheSpringGap() {
+		List<TurnEvent> events = lifecycle("EZY1", "LGW", null,
+			"2026-03-29T00:50:00", "2026-03-29T00:51:00", "2026-03-29T01:30:00", "2026-03-29T02:05:00",
+			"2026-03-29T02:06:00", "2026-03-29T02:07:00", "2026-03-29T02:08:00", "2026-03-29T02:09:00",
+			"2026-03-29T02:10:00", "2026-03-29T02:20:00");
+
+		assertThatThrownBy(() -> reconstructor.reconstruct(events))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("does not exist")
+			.hasMessageContaining("2026-03-29T01:30");
+	}
+
+	@Test
+	void rejectsAnAmbiguousLocalTimeUnlessTheSourceGivesAnOffset() {
+		String[] times = {
+			"2026-10-25T00:50:00", "2026-10-25T00:52:00", "2026-10-25T01:30:00", "2026-10-25T02:05:00",
+			"2026-10-25T02:06:00", "2026-10-25T02:07:00", "2026-10-25T02:08:00", "2026-10-25T02:09:00",
+			"2026-10-25T02:10:00", "2026-10-25T02:20:00"};
+
+		assertThatThrownBy(() -> reconstructor.reconstruct(lifecycle("EZY1", "LGW", null, times)))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("Ambiguous timestamp");
+	}
+
+	@Test
+	void anExplicitOffsetOnEveryEventMakesDaylightSavingIrrelevantToTheMaths() {
+		// The same turn as an hour-long overlap, but each event states its offset (+01:00 then Z).
+		ZoneOffset bst = ZoneOffset.ofHours(1);
+		List<TurnEvent> events = new ArrayList<>();
+		events.add(event("EZY1", "LGW", EventType.aircraftArrival, EventState.COMPLETED, "2026-10-25T01:10:00", bst));
+		events.add(event("EZY1", "LGW", EventType.aircraftUnloading, EventState.STARTED, "2026-10-25T01:12:00", bst));
+		events.add(event("EZY1", "LGW", EventType.aircraftUnloading, EventState.COMPLETED, "2026-10-25T01:50:00", bst));
+		events.add(event("EZY1", "LGW", EventType.aircraftCleaning, EventState.STARTED, "2026-10-25T01:10:00", ZoneOffset.UTC));
+		events.add(event("EZY1", "LGW", EventType.aircraftCleaning, EventState.COMPLETED, "2026-10-25T01:20:00", ZoneOffset.UTC));
+		events.add(event("EZY1", "LGW", EventType.aircraftLoading, EventState.STARTED, "2026-10-25T01:21:00", ZoneOffset.UTC));
+		events.add(event("EZY1", "LGW", EventType.aircraftLoading, EventState.COMPLETED, "2026-10-25T01:30:00", ZoneOffset.UTC));
+		events.add(event("EZY1", "LGW", EventType.departurePreparation, EventState.STARTED, "2026-10-25T01:31:00", ZoneOffset.UTC));
+		events.add(event("EZY1", "LGW", EventType.departurePreparation, EventState.COMPLETED, "2026-10-25T01:35:00", ZoneOffset.UTC));
+		events.add(event("EZY1", "LGW", EventType.aircraftDeparture, EventState.COMPLETED, "2026-10-25T01:40:00", ZoneOffset.UTC));
+
+		Turn turn = reconstructor.reconstruct(events).getFirst();
+
+		// arrival 01:10+01:00 = 00:10Z; departure 01:40Z -> 90 minutes; cleaning starts at 01:10Z (cleaning
+		// started after unloading finished at 00:50Z, i.e. 20 real minutes later).
+		assertThat(turn.totalDuration()).isEqualTo(Duration.ofMinutes(90));
+		assertThat(turn.operations().getFirst().duration()).isEqualTo(Duration.ofMinutes(38));
+		assertThat(turn.arrivalDateTime().toLocalDateTime()).isEqualTo(LocalDateTime.parse("2026-10-25T01:10:00"));
+		assertThat(turn.departureDateTime().toLocalDateTime()).isEqualTo(LocalDateTime.parse("2026-10-25T01:40:00"));
+	}
+
+	@Test
+	void ordersEventsByRealTimeWhenOffsetsAreMixed() {
+		// Written order would put 01:10Z-style readings before 00:50+01:00, but real time decides.
+		ZoneOffset bst = ZoneOffset.ofHours(1);
+		List<TurnEvent> events = new ArrayList<>(lifecycle("EZY1", "LGW", bst,
+			"2026-08-03T07:00:00", "2026-08-03T07:02:00", "2026-08-03T07:08:00", "2026-08-03T07:09:00",
+			"2026-08-03T07:13:00", "2026-08-03T07:14:00", "2026-08-03T07:24:00", "2026-08-03T07:25:00",
+			"2026-08-03T07:29:00", "2026-08-03T07:34:00"));
+		Collections.shuffle(events, new java.util.Random(7));
+
+		assertThat(reconstructor.reconstruct(events).getFirst().totalDuration()).isEqualTo(Duration.ofMinutes(34));
+	}
+
+	@Test
+	void airportsInDifferentZonesAreEachMeasuredInTheirOwnZone() {
+		List<TurnEvent> events = new ArrayList<>();
+		events.addAll(lifecycle("EZY1", "LGW", null, summerTimes("2026-08-03T06:00:00")));
+		events.addAll(lifecycle("EZY2", "AMS", null, summerTimes("2026-08-03T06:00:00")));
+
+		List<Turn> turns = reconstructor.reconstruct(events);
+
+		// Same local clock reading, one hour apart in real time: Amsterdam (UTC+2) is earlier.
+		assertThat(turns).extracting(Turn::airportCode).containsExactly("AMS", "LGW");
+		assertThat(turns).extracting(Turn::totalDuration).containsOnly(Duration.ofMinutes(34));
+	}
+
+	@Test
+	void failsWhenAnAirportHasNoConfiguredZone() {
+		List<TurnEvent> events = lifecycle("EZY1", "XXX", null, summerTimes("2026-08-03T06:00:00"));
+
+		assertThatThrownBy(() -> reconstructor.reconstruct(events))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("No time zone configured for airport 'XXX'");
+	}
+
+	private static String[] summerTimes(String arrival) {
+		LocalDateTime t = LocalDateTime.parse(arrival);
+		int[] offsets = {0, 2, 8, 9, 13, 14, 24, 25, 29, 34};
+		String[] times = new String[offsets.length];
+		for (int i = 0; i < offsets.length; i++) {
+			times[i] = t.plusMinutes(offsets[i]).toString();
+		}
+		return times;
+	}
+
+	/** A full lifecycle from ten timestamps in event order: arrival, then each operation's start/complete, then departure. */
+	private List<TurnEvent> lifecycle(String flight, String airport, ZoneOffset offset, String... times) {
+		EventType[] types = {
+			EventType.aircraftArrival,
+			EventType.aircraftUnloading, EventType.aircraftUnloading,
+			EventType.aircraftCleaning, EventType.aircraftCleaning,
+			EventType.aircraftLoading, EventType.aircraftLoading,
+			EventType.departurePreparation, EventType.departurePreparation,
+			EventType.aircraftDeparture};
+		EventState[] states = {
+			EventState.COMPLETED,
+			EventState.STARTED, EventState.COMPLETED,
+			EventState.STARTED, EventState.COMPLETED,
+			EventState.STARTED, EventState.COMPLETED,
+			EventState.STARTED, EventState.COMPLETED,
+			EventState.COMPLETED};
+		List<TurnEvent> events = new ArrayList<>();
+		for (int i = 0; i < times.length; i++) {
+			events.add(event(flight, airport, types[i], states[i], times[i], offset));
+		}
+		return events;
+	}
+
+	private TurnEvent event(String flight, String airport, EventType type, EventState state, String at, ZoneOffset offset) {
+		return new TurnEvent("evt-" + (++sequence), flight, airport, type, state, LocalDateTime.parse(at), offset);
 	}
 
 	private List<TurnEvent> completeTurn(String flight, String airport, String arrival) {

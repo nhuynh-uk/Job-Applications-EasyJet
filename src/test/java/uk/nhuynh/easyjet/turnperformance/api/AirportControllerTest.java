@@ -126,8 +126,8 @@ class AirportControllerTest {
 
 	@Test
 	void reversedRangeIs400ForBothPerformanceEndpoints() throws Exception {
-		given(service.portfolioPerformance(any(), any())).willThrow(new InvalidDateRangeException(TO, FROM));
-		given(service.airportPerformance(any(), any(), any())).willThrow(new InvalidDateRangeException(TO, FROM));
+		given(service.portfolioPerformance(any(), any())).willThrow(InvalidDateRangeException.reversed(TO, FROM));
+		given(service.airportPerformance(any(), any(), any())).willThrow(InvalidDateRangeException.reversed(TO, FROM));
 
 		mockMvc.perform(get("/api/airports/performance").param("from", "2026-08-09").param("to", "2026-08-03"))
 			.andExpect(status().isBadRequest())
