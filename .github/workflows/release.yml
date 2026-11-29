@@ -54,7 +54,7 @@ jobs:
 
       - name: Create build provenance attestation
         if: ${{ steps.gradle.outputs.enabled == 'true' }}
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: '**/build/libs/*.jar'
 
