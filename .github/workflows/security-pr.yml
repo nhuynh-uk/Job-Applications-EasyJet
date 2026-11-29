@@ -52,7 +52,7 @@ jobs:
 
       - name: Dependency review
         continue-on-error: true
-        uses: actions/dependency-review-action@v4
+        uses: actions/dependency-review-action@v5
 
       - name: SCA note
         run: |
