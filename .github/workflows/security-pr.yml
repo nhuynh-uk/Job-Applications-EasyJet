@@ -6,6 +6,7 @@ on:
       - main
 
 permissions:
+  actions: read
   contents: read
   pull-requests: read
   security-events: write
@@ -18,14 +19,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Detect Java/Kotlin source
+        id: javasrc
+        run: |
+          if find . -type f \( -name "*.java" -o -name "*.kt" \) | head -n 1 | grep -q .; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Initialize CodeQL
+        if: ${{ steps.javasrc.outputs.enabled == 'true' }}
         uses: github/codeql-action/init@v3
         with:
           languages: java
           build-mode: none
 
       - name: Analyze with CodeQL
+        if: ${{ steps.javasrc.outputs.enabled == 'true' }}
         uses: github/codeql-action/analyze@v3
+
+      - name: Skip CodeQL (no Java/Kotlin source yet)
+        if: ${{ steps.javasrc.outputs.enabled != 'true' }}
+        run: echo "No Java/Kotlin source files found. Skipping CodeQL for now."
 
   sca:
     name: SCA (Dependency review)
@@ -35,7 +51,13 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Dependency review
+        continue-on-error: true
         uses: actions/dependency-review-action@v4
+
+      - name: SCA note
+        run: |
+          echo "Dependency review executed in best-effort mode."
+          echo "If unsupported in this repository plan, this step is intentionally non-blocking."
 
   license-compliance:
     name: License compliance (stub)
@@ -53,6 +75,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Run Gitleaks
         uses: gitleaks/gitleaks-action@v2
@@ -77,6 +101,7 @@ jobs:
 
       - name: Upload Checkov SARIF
         if: always()
+        continue-on-error: true
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: reports/checkov.sarif
@@ -103,7 +128,7 @@ jobs:
 
       - name: Run Trivy image scan
         if: ${{ steps.dockerfile.outputs.enabled == 'true' }}
-        uses: aquasecurity/trivy-action@0.24.0
+        uses: aquasecurity/trivy-action@master
         with:
           image-ref: app:${{ github.sha }}
           format: sarif

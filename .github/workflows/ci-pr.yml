@@ -54,16 +54,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            src/package-lock.json
-            frontend/package-lock.json
-
       - name: Detect frontend directory
         id: frontend
         run: |
@@ -76,6 +66,12 @@ jobs:
           else
             echo "dir=none" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Set up Node.js
+        if: ${{ steps.frontend.outputs.dir != 'none' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
 
       - name: Install dependencies
         if: ${{ steps.frontend.outputs.dir != 'none' }}
