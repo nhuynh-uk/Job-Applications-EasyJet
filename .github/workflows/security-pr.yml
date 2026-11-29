@@ -30,14 +30,14 @@ jobs:
 
       - name: Initialize CodeQL
         if: ${{ steps.javasrc.outputs.enabled == 'true' }}
-        uses: github/codeql-action/init@v3
+        uses: github/codeql-action/init@v4
         with:
           languages: java
           build-mode: none
 
       - name: Analyze with CodeQL
         if: ${{ steps.javasrc.outputs.enabled == 'true' }}
-        uses: github/codeql-action/analyze@v3
+        uses: github/codeql-action/analyze@v4
 
       - name: Skip CodeQL (no Java/Kotlin source yet)
         if: ${{ steps.javasrc.outputs.enabled != 'true' }}
@@ -102,7 +102,7 @@ jobs:
       - name: Upload Checkov SARIF
         if: always()
         continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: reports/checkov.sarif
 
@@ -138,7 +138,7 @@ jobs:
 
       - name: Upload Trivy SARIF
         if: ${{ always() && steps.dockerfile.outputs.enabled == 'true' }}
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: trivy-image.sarif
 
