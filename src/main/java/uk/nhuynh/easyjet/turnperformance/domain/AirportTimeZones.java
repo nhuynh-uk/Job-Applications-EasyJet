@@ -11,7 +11,7 @@ import java.util.Map;
 
 /**
  * The time zone of each airport, and the one place where a source timestamp becomes an
- * absolute moment in time (ADR-001).
+ * absolute moment in time (ADR-005).
  *
  * <p>The supplied events carry airport-local times with no offset. Elapsed time between
  * two local clock readings is wrong across a daylight-saving change, so every event is

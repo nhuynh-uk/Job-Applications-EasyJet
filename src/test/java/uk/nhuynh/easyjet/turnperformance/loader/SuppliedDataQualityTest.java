@@ -20,7 +20,7 @@ import uk.nhuynh.easyjet.turnperformance.service.TurnReconstructor;
 import uk.nhuynh.easyjet.turnperformance.testsupport.TestTimeZones;
 
 /**
- * Pins the findings of the supplied-data audit (ADR-001) so that a changed or
+ * Pins the findings of the supplied-data audit (docs/DATA_FINDINGS.md) so that a changed or
  * replaced data file shows up as a deliberate, reviewed test failure.
  */
 class SuppliedDataQualityTest {

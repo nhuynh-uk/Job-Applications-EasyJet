@@ -10,7 +10,7 @@ info:
     - Timestamps in responses are airport-local ISO date-times without an offset.
       Durations are real elapsed time, correct across daylight-saving changes.
     - Calculated decimals are rounded to one decimal place (`HALF_UP`); SLA
-      comparison uses the unrounded duration. See ADR-001.
+      comparison uses the unrounded duration. See ADR-006.
     - Every response carries an `X-Request-Id` header (a safe incoming value is reused),
       which also appears in the logs and in problem documents.
     - Example values are illustrative and are **not** results for the supplied

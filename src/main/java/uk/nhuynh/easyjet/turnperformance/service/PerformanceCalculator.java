@@ -18,7 +18,7 @@ import uk.nhuynh.easyjet.turnperformance.domain.Turn;
 /**
  * Pure performance calculations over reconstructed turns, shared by every endpoint.
  *
- * <p>Policy (ADR-001): SLA comparison and averages use exact durations in seconds;
+ * <p>Policy (ADR-006): SLA comparison and averages use exact durations in seconds;
  * only published values are rounded, to one decimal place with {@code HALF_UP}.
  * A turn is attributed to the local date of its arrival, and ranges are inclusive.
  */

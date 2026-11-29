@@ -2,7 +2,7 @@
 
 Mermaid source for the diagrams in the [README](../../README.md). The API surface is
 specified in [`../swagger/openapi.yaml`](../swagger/openapi.yaml); data and calculation
-rules are in [ADR-001](ADR-001-data-validation-and-calculation-policy.md).
+rules are in the [decision records](decisions/README.md).
 
 ## 1. System context
 

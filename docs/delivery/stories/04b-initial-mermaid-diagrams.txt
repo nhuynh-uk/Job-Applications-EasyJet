@@ -1,0 +1,19 @@
+STORY 04B - Initial architecture/data-flow diagrams (Mermaid)
+
+As the developer, I want a lightweight Mermaid diagram early
+so that core boundaries and data flow are agreed before detailed implementation.
+
+Tasks
+ - Create an initial Mermaid system context and data-flow diagram.
+ - Capture: input files, loader/validation layer, turn reconstruction,
+   calculation service, API layer, and React client interaction.
+ - Keep this first version lightweight and update it as implementation evolves.
+ - Store Mermaid source in `docs/architecture/` (or README if preferred).
+
+Acceptance criteria
+ - Mermaid diagram exists and is readable before endpoint implementation starts.
+ - Diagram reflects agreed assumptions from stories 01-04.
+ - A follow-up refinement occurs in Story 13 for final submission quality.
+
+Dependencies
+ - Stories 01-04.

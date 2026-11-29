@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Apply the branch protection policy documented in docs/BRANCH_PROTECTION.md to main.
+# Apply the branch protection policy documented in docs/delivery/BRANCH_PROTECTION.md to main.
 #
 #   scripts/apply_branch_protection.sh                 # dry run: print the payload only
 #   scripts/apply_branch_protection.sh --apply         # apply to the current repository

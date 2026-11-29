@@ -5,7 +5,11 @@ It reads a static event log and airport SLA table, reconstructs every aircraft t
 and serves the three endpoints the supplied React dashboard expects.
 
 For the 140 turns in the supplied data it reports, for example, 85.7% SLA compliance
-network-wide, with Amsterdam at 100.0% and Luton at 46.4%.
+network-wide, with Amsterdam at 100.0% and Luton at 46.4%. Every airport actually turns
+aircraft in about 35 minutes; Luton's figure comes from its tighter target
+([what the data shows](docs/DATA_FINDINGS.md)).
+
+**Reviewing this?** Start with the [10-minute guide](docs/README.md#reviewing-this-in-10-minutes).
 
 - [Quickstart](#quickstart) - [Configuration](#configuration) - [API](#api) - [Testing](#testing)
 - [Architecture](#architecture) - [Design notes](#design-notes) - [Limitations and next steps](#limitations-and-next-steps)
@@ -151,8 +155,8 @@ sequence) are in [docs/architecture/architecture-diagrams.md](docs/architecture/
 
 ## Design notes
 
-The decisions that matter, with their reasoning in
-[ADR-001](docs/architecture/ADR-001-data-validation-and-calculation-policy.md):
+The decisions that matter. Each has a short
+[decision record](docs/architecture/decisions/README.md) with the alternatives rejected:
 
 - **Static, in-memory, no database.** The input is two read-only files, so turns are
   reconstructed once at startup. Requests are then cheap, deterministic calculations, and
@@ -204,28 +208,25 @@ With more time I would:
 - **Quarantine instead of failing** on bad events (streaming ingestion), with a dead-letter
   report, so one bad record cannot stop the service.
 - **Persist and reload** events (a database or object store) and recompute incrementally.
-- **Add observability:** metrics, structured logs and a data-quality endpoint reporting
-  duplicates and rejected records.
+- **Run against a live stream:** idempotent consumer, in-progress turns, dead-letter queue and
+  materialised daily aggregates ([design](docs/FROM_FILE_TO_STREAM.md)).
+- **Show what drives misses:** a contributor breakdown and idle time per turn, as additive API fields
+  ([analysis](docs/DATA_FINDINGS.md#3-which-parts-of-a-turn-contribute-to-missed-targets)).
+- **Deepen observability:** structured JSON logs and distributed tracing.
 - **Harden delivery:** a Dockerfile and image scan, a Playwright end-to-end smoke test and a
-  DAST baseline (stories 22 and 23 in `docs/stories`).
+  DAST baseline (stories 22 and 23 in `docs/delivery/stories`).
 - **Serve Swagger UI** in development and publish the OpenAPI file from CI.
 - **Paginate turns** for large ranges, and support time-zone aware reporting if airports in
   different zones need a shared definition of "a day".
 
 ## Use of AI
 
-I used Claude Code with a set of community agents and skills (architecture review, TDD,
-Spring, testing) throughout, and stayed responsible for every decision and line. In practice:
-I set the stories and decisions, AI drafted tests first and then code, and I reviewed each
-change. What I verified independently rather than trusting the generated code:
-
-- Expected numbers in the integration tests come from a separate script that re-implements the
-  calculations from the raw JSON, not from the Java code.
-- A data audit corrected an early claim of mine (141 turns; the data has 140) and surfaced the
-  duplicate and ordering behaviour that shaped the design.
-- Review caught a silently skipped SLA row, a dead validation branch and an error message that
-  leaked Java type names; each now has a test.
-- The dashboard was exercised in a real browser against the running backend.
+I used Claude Code with a small set of community agents and skills as a pair programmer, and
+stayed responsible for every decision and line: I set the stories and policies, AI drafted tests
+first and then code, and I reviewed and ran every change. The numbers are proved against an
+independent script, not the generated code, and review caught several AI mistakes (a silently
+skipped SLA row, leaked type names in errors, a CI job that skipped the coverage gate). Details and
+my view: [docs/AI_USAGE.md](docs/AI_USAGE.md).
 
 ## Repository map
 
@@ -234,8 +235,10 @@ change. What I verified independently rather than trusting the generated code:
 | `src/main`, `src/test` | Backend and tests |
 | `data/` | Supplied event and SLA files (read-only) |
 | `frontend/` | Supplied React dashboard (unchanged) |
+| `docs/` | Documentation, with a [reading guide](docs/README.md) |
+| `docs/architecture/` | Diagrams and decision records |
 | `docs/swagger/openapi.yaml` | API specification |
-| `docs/architecture/` | ADR and Mermaid diagrams |
-| `docs/stories/` | The delivery plan, one story per change |
-| `docs/reference/` | Assignment brief and API/event contracts |
-| `.github/workflows/` | CI: build and test, security scans, licenses, SBOM, releases ([docs/CI_CD.md](docs/CI_CD.md)) |
+| `docs/delivery/` | CI/CD, branch protection, the delivery stories |
+| `docs/reference/` | Assignment brief and API/event contracts (unchanged) |
+| `scripts/` | CI tooling and the independent data analysis (`analyse_turn_data.py`) |
+| `.github/workflows/` | CI: build and test, security scans, licences, SBOM, releases ([docs/delivery/CI_CD.md](docs/delivery/CI_CD.md)) |
