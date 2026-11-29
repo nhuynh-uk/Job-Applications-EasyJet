@@ -1,0 +1,49 @@
+name: License Compliance
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: license-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  licenses:
+    name: License compliance
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # The scripts have their own unit tests; run them first so a broken checker can
+      # never silently pass the dependencies.
+      - name: Test the CI tooling scripts
+        run: python3 -m unittest discover -s scripts -v
+
+      - name: Resolve backend runtime dependencies (CycloneDX)
+        run: ./gradlew --no-daemon cyclonedxDirectBom
+
+      # Fails the job on any disallowed, unknown or undeclared license and prints
+      # which package broke the policy and how to resolve it.
+      - name: Check dependency licenses against policy
+        run: |
+          python3 scripts/check_licenses.py \
+            --policy .github/license-policy.json \
+            --gradle-bom build/reports/cyclonedx/bom.json \
+            --npm-lock frontend/package-lock.json

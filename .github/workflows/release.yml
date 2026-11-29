@@ -1,81 +1,168 @@
 name: Release and Provenance
 
+# Tag a commit on main as vX.Y.Z (or vX.Y.Z-rc.1) to publish a release.
+# Run manually (workflow_dispatch) for a dry run: it builds, tests, smoke-tests and
+# attests the same artifacts but publishes nothing.
 on:
   push:
     tags:
-      - "v*"
+      - "v[0-9]+.[0-9]+.[0-9]+*"
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Dry-run version, e.g. 0.0.0-dryrun.1 (nothing is published)"
+        required: false
+        default: "0.0.0-dryrun"
 
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
+
+env:
+  CYCLONEDX_NPM_VERSION: '7.0.1'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
-    name: Build release artifact
+    name: Build, verify and attest
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write       # sign provenance with the workflow's OIDC identity
+      attestations: write   # store the attestations on the repository
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
-      - name: Detect Gradle project
-        id: gradle
+      - name: Resolve version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          if [[ -f "gradlew" || -f "build.gradle" || -f "build.gradle.kts" ]]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          if [[ "$EVENT" == "push" ]]; then
+            version="${GITHUB_REF_NAME#v}"
           else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            version="${INPUT_VERSION:-0.0.0-dryrun}"
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::'$version' is not a semantic version (x.y.z or x.y.z-prerelease)"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Releasing version $version"
+
+      # Releases must come from reviewed code: the tagged commit has to be on main.
+      - name: Require the tagged commit to be on main
+        if: ${{ github.event_name == 'push' }}
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag ${GITHUB_REF_NAME} points at a commit that is not on main."
+            exit 1
           fi
 
       - name: Set up Java
-        if: ${{ steps.gradle.outputs.enabled == 'true' }}
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
 
       - name: Set up Gradle
-        if: ${{ steps.gradle.outputs.enabled == 'true' }}
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Build artifact
-        if: ${{ steps.gradle.outputs.enabled == 'true' }}
-        run: ./gradlew --no-daemon clean build
+      - name: Test release tooling
+        run: python3 -m unittest discover -s scripts
 
-      - name: Upload artifact
-        if: ${{ steps.gradle.outputs.enabled == 'true' }}
-        uses: actions/upload-artifact@v7
+      # Runs every test and quality gate (80% coverage, wildcard imports) and writes
+      # the backend CycloneDX SBOM. The version is stamped into the jar name.
+      - name: Build and test
+        run: ./gradlew --no-daemon clean build cyclonedxDirectBom -PreleaseVersion="${{ steps.version.outputs.version }}"
+
+      - name: Smoke test the release jar
+        run: |
+          jar="build/libs/easyjet-aircraft-turn-performance-backend-${{ steps.version.outputs.version }}.jar"
+          test -f "$jar"
+          SERVER_PORT=18080 java -jar "$jar" > smoke.log 2>&1 &
+          pid=$!
+          for _ in $(seq 1 60); do
+            curl -sf http://localhost:18080/actuator/health > /dev/null && break
+            sleep 1
+          done
+          curl -sf http://localhost:18080/actuator/health
+          curl -sf http://localhost:18080/api/airports/slas | python3 -c "import json,sys; assert len(json.load(sys.stdin)) == 5"
+          curl -sf "http://localhost:18080/api/airports/performance?from=2026-08-03&to=2026-08-09" > /dev/null
+          kill "$pid"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
-          name: release-jars
-          path: |
-            **/build/libs/*.jar
-          if-no-files-found: error
+          node-version: '22'
 
-      - name: Create build provenance attestation
-        if: ${{ steps.gradle.outputs.enabled == 'true' }}
+      # Production dependencies only, resolved from the lockfile. Keep the pinned
+      # version in step with sbom.yml.
+      - name: Create frontend SBOM (npm)
+        working-directory: frontend
+        run: |
+          npx --yes "@cyclonedx/cyclonedx-npm@${CYCLONEDX_NPM_VERSION}" \
+            --package-lock-only --omit dev \
+            --output-format JSON --output-file ../sbom-frontend.cdx.json
+
+      - name: Collect release files
+        run: |
+          mkdir -p dist
+          cp "build/libs/easyjet-aircraft-turn-performance-backend-${{ steps.version.outputs.version }}.jar" dist/
+          cp build/reports/cyclonedx/bom.json dist/sbom-backend.cdx.json
+          cp sbom-frontend.cdx.json dist/sbom-frontend.cdx.json
+          python3 scripts/release_metadata.py --dir dist --version "${{ steps.version.outputs.version }}"
+          ls -l dist
+
+      - name: Attest build provenance
         uses: actions/attest-build-provenance@v4
         with:
-          subject-path: '**/build/libs/*.jar'
+          subject-path: dist/*.jar
 
-      - name: Skip release build (no Gradle project)
-        if: ${{ steps.gradle.outputs.enabled != 'true' }}
-        run: echo "No Gradle build files found. Skipping release build."
+      - name: Attest the backend SBOM against the jar
+        uses: actions/attest-sbom@v4
+        with:
+          subject-path: dist/*.jar
+          sbom-path: dist/sbom-backend.cdx.json
+
+      - name: Upload release files
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-dist
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
 
   publish:
     name: Publish GitHub release
     runs-on: ubuntu-latest
     needs: build
-    if: ${{ needs.build.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
+    if: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
+    timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
-      - name: Download artifact
+      - name: Download release files
         uses: actions/download-artifact@v8
         with:
-          name: release-jars
+          name: release-dist
           path: dist
 
       - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
-          files: dist/**/*.jar
-
+          name: v${{ needs.build.outputs.version }}
+          files: dist/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          prerelease: ${{ contains(needs.build.outputs.version, '-') }}

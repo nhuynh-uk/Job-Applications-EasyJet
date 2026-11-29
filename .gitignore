@@ -63,3 +63,6 @@ frontend/.env.local
 # Generated frontend artifacts
 frontend/node_modules/
 frontend/dist/
+
+# Python bytecode (scripts/)
+__pycache__/

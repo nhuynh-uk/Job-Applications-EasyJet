@@ -13,65 +13,47 @@ permissions:
 
 jobs:
   sast:
-    name: SAST (CodeQL)
+    name: SAST (CodeQL, ${{ matrix.language }})
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [java-kotlin, javascript-typescript]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Detect Java/Kotlin source
-        id: javasrc
-        run: |
-          if find . -type f \( -name "*.java" -o -name "*.kt" \) | head -n 1 | grep -q .; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Initialize CodeQL
-        if: ${{ steps.javasrc.outputs.enabled == 'true' }}
         uses: github/codeql-action/init@v4
         with:
-          languages: java
+          languages: ${{ matrix.language }}
           build-mode: none
 
       - name: Analyze with CodeQL
-        if: ${{ steps.javasrc.outputs.enabled == 'true' }}
         uses: github/codeql-action/analyze@v4
-
-      - name: Skip CodeQL (no Java/Kotlin source yet)
-        if: ${{ steps.javasrc.outputs.enabled != 'true' }}
-        run: echo "No Java/Kotlin source files found. Skipping CodeQL for now."
+        with:
+          category: "/language:${{ matrix.language }}"
 
   sca:
     name: SCA (Dependency review)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
+      # Fails the PR when it adds or upgrades to a dependency with a known HIGH or
+      # CRITICAL vulnerability. Licenses are gated separately (license-compliance.yml).
       - name: Dependency review
-        continue-on-error: true
         uses: actions/dependency-review-action@v5
-
-      - name: SCA note
-        run: |
-          echo "Dependency review executed in best-effort mode."
-          echo "If unsupported in this repository plan, this step is intentionally non-blocking."
-
-  license-compliance:
-    name: License compliance (stub)
-    runs-on: ubuntu-latest
-    steps:
-      - name: License compliance placeholder
-        run: |
-          echo "License compliance check intentionally configured as a stub for this take-home repository."
-          echo "Rationale: no production distribution model is defined yet, but compliance gating is planned."
-          echo "Future action: replace this step with an enforced policy once packaging/distribution requirements are final."
+        with:
+          fail-on-severity: high
 
   secrets:
     name: Secrets scanning (Gitleaks)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -86,6 +68,7 @@ jobs:
   iac:
     name: IaC scanning (Checkov)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -109,6 +92,7 @@ jobs:
   container-image:
     name: Container image scanning (Trivy)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -128,7 +112,7 @@ jobs:
 
       - name: Run Trivy image scan
         if: ${{ steps.dockerfile.outputs.enabled == 'true' }}
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: app:${{ github.sha }}
           format: sarif
