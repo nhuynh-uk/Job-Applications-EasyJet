@@ -84,15 +84,25 @@ jobs:
   container-image:
     name: Container image scanning (Trivy)
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('Dockerfile', '**/Dockerfile') != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Detect Dockerfile
+        id: dockerfile
+        run: |
+          if [[ -f "Dockerfile" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build image
+        if: ${{ steps.dockerfile.outputs.enabled == 'true' }}
         run: docker build -t app:${{ github.sha }} .
 
       - name: Run Trivy image scan
+        if: ${{ steps.dockerfile.outputs.enabled == 'true' }}
         uses: aquasecurity/trivy-action@0.24.0
         with:
           image-ref: app:${{ github.sha }}
@@ -102,8 +112,12 @@ jobs:
           ignore-unfixed: true
 
       - name: Upload Trivy SARIF
-        if: always()
+        if: ${{ always() && steps.dockerfile.outputs.enabled == 'true' }}
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: trivy-image.sarif
+
+      - name: Skip image scan (no Dockerfile)
+        if: ${{ steps.dockerfile.outputs.enabled != 'true' }}
+        run: echo "No Dockerfile found. Skipping container image scan."
 

@@ -15,24 +15,36 @@ jobs:
   build:
     name: Build release artifact
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('gradlew', '**/build.gradle', '**/build.gradle.kts') != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Detect Gradle project
+        id: gradle
+        run: |
+          if [[ -f "gradlew" || -f "build.gradle" || -f "build.gradle.kts" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Java
+        if: ${{ steps.gradle.outputs.enabled == 'true' }}
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
 
       - name: Set up Gradle
+        if: ${{ steps.gradle.outputs.enabled == 'true' }}
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build artifact
+        if: ${{ steps.gradle.outputs.enabled == 'true' }}
         run: ./gradlew --no-daemon clean build
 
       - name: Upload artifact
+        if: ${{ steps.gradle.outputs.enabled == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: release-jars
@@ -41,9 +53,14 @@ jobs:
           if-no-files-found: error
 
       - name: Create build provenance attestation
+        if: ${{ steps.gradle.outputs.enabled == 'true' }}
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: '**/build/libs/*.jar'
+
+      - name: Skip release build (no Gradle project)
+        if: ${{ steps.gradle.outputs.enabled != 'true' }}
+        run: echo "No Gradle build files found. Skipping release build."
 
   publish:
     name: Publish GitHub release

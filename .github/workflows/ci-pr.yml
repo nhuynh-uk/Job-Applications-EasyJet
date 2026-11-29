@@ -12,27 +12,41 @@ jobs:
   backend-gradle:
     name: Backend build and tests (Gradle)
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('gradlew', '**/build.gradle', '**/build.gradle.kts') != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Detect Gradle project
+        id: gradle
+        run: |
+          if [[ -f "gradlew" || -f "build.gradle" || -f "build.gradle.kts" ]]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Java
+        if: ${{ steps.gradle.outputs.enabled == 'true' }}
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
 
       - name: Set up Gradle
+        if: ${{ steps.gradle.outputs.enabled == 'true' }}
         uses: gradle/actions/setup-gradle@v4
 
       - name: Run backend checks
+        if: ${{ steps.gradle.outputs.enabled == 'true' }}
         run: ./gradlew --no-daemon clean test
+
+      - name: Skip backend checks (no Gradle project)
+        if: ${{ steps.gradle.outputs.enabled != 'true' }}
+        run: echo "No Gradle build files found. Skipping backend checks."
 
   frontend-node:
     name: Frontend test/lint/build (Node)
     runs-on: ubuntu-latest
-    if: ${{ hashFiles('package.json', 'src/package.json', 'frontend/package.json') != '' }}
     defaults:
       run:
         shell: bash
@@ -60,23 +74,30 @@ jobs:
           elif [[ -f "frontend/package.json" ]]; then
             echo "dir=frontend" >> "$GITHUB_OUTPUT"
           else
-            echo "No frontend package.json found"
-            exit 1
+            echo "dir=none" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Install dependencies
+        if: ${{ steps.frontend.outputs.dir != 'none' }}
         working-directory: ${{ steps.frontend.outputs.dir }}
         run: npm ci
 
       - name: Run frontend tests
+        if: ${{ steps.frontend.outputs.dir != 'none' }}
         working-directory: ${{ steps.frontend.outputs.dir }}
         run: npm test -- --watch=false
 
       - name: Run frontend lint
+        if: ${{ steps.frontend.outputs.dir != 'none' }}
         working-directory: ${{ steps.frontend.outputs.dir }}
         run: npm run lint
 
       - name: Run frontend build
+        if: ${{ steps.frontend.outputs.dir != 'none' }}
         working-directory: ${{ steps.frontend.outputs.dir }}
         run: npm run build
+
+      - name: Skip frontend checks (no package.json found)
+        if: ${{ steps.frontend.outputs.dir == 'none' }}
+        run: echo "No frontend package.json found. Skipping frontend checks."
 
