@@ -101,7 +101,7 @@ jobs:
 
       - name: Create pull request with synced assets
         if: ${{ success() }}
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           commit-message: "chore: sync exercise assets from upstream"
           title: "chore: sync exercise assets from upstream"
