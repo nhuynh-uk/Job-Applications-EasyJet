@@ -18,7 +18,7 @@ The container is a development environment, not the application deployment image
 4. Run **Dev Containers: Reopen in Container** from the Command Palette.
 5. In the container terminal, verify `java -version`, `gradle --version`, and `node --version`.
 
-The project does not yet contain a Gradle wrapper or application. Once created, prefer the repository wrapper (`./gradlew`) so builds use the project's pinned Gradle distribution.
+Use the repository wrapper (`./gradlew`) so builds use the project's pinned Gradle distribution, for example `./gradlew bootRun`.
 
 ## AWS configuration
 
@@ -26,7 +26,7 @@ AWS credentials and network access are not required to create or use this develo
 
 ## Exercise frontend and data
 
-The supplied React application and source data live in the separate exercise repository, not in this solution workspace. This configuration mounts only the solution repository. To run frontend checks or use the supplied data from inside the container, make those files available in the workspace or explicitly add a local mount; keep the original event and SLA files read-only.
+The supplied React application (`frontend/`) and source data (`data/`) are part of this repository, so they are available inside the container. Keep the original event and SLA files read-only. See [FRONTEND_INTEGRATION.md](FRONTEND_INTEGRATION.md) for running the frontend against the backend.
 
 ## Validation
 
