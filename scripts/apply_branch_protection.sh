@@ -3,7 +3,11 @@
 #
 #   scripts/apply_branch_protection.sh                 # dry run: print the payload only
 #   scripts/apply_branch_protection.sh --apply         # apply to the current repository
-#   scripts/apply_branch_protection.sh --apply --enforce-admins
+#   scripts/apply_branch_protection.sh --apply --require-review   # also require 1 approval
+#   scripts/apply_branch_protection.sh --apply --enforce-admins   # bind administrators too
+#
+# Default (single-maintainer) policy: changes must go through a pull request whose checks
+# pass, but no approving review is required. Add --require-review for team use.
 #
 # Requires the GitHub CLI (`gh`) authenticated as a repository admin. Nothing is
 # changed unless --apply is given. Re-running is safe: the PUT replaces the rule.
@@ -11,13 +15,15 @@ set -euo pipefail
 
 apply=false
 enforce_admins=false
+required_reviews=0
 branch=main
 for arg in "$@"; do
   case "$arg" in
     --apply) apply=true ;;
     --enforce-admins) enforce_admins=true ;;
+    --require-review) required_reviews=1 ;;
     --branch=*) branch="${arg#--branch=}" ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
   esac
 done
@@ -43,7 +49,7 @@ read -r -d '' payload <<JSON || true
   },
   "enforce_admins": ${enforce_admins},
   "required_pull_request_reviews": {
-    "required_approving_review_count": 1,
+    "required_approving_review_count": ${required_reviews},
     "dismiss_stale_reviews": true,
     "require_code_owner_reviews": false,
     "require_last_push_approval": false
@@ -59,7 +65,7 @@ read -r -d '' payload <<JSON || true
 }
 JSON
 
-echo "Repository: ${repo}   Branch: ${branch}   Enforce for admins: ${enforce_admins}"
+echo "Repository: ${repo}   Branch: ${branch}   Required reviews: ${required_reviews}   Enforce for admins: ${enforce_admins}"
 echo "${payload}"
 
 if [[ "${apply}" != "true" ]]; then
