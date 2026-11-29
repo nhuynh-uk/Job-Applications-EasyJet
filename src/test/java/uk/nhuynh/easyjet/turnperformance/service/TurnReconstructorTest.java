@@ -256,6 +256,16 @@ class TurnReconstructorTest {
 	}
 
 	@Test
+	void failsWhenDepartureHasAStartedEvent() {
+		List<TurnEvent> events = new ArrayList<>(completeTurn("EZY1", "LGW", "2026-08-03T06:02:00"));
+		events.add(event("EZY1", "LGW", EventType.aircraftDeparture, EventState.STARTED, "2026-08-03T06:30:00"));
+
+		assertThatThrownBy(() -> reconstructor.reconstruct(events))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("expected 0 aircraftDeparture STARTED events but found 1");
+	}
+
+	@Test
 	void failsWhenAnArrivalEventIsStartedRatherThanCompleted() {
 		List<TurnEvent> events = new ArrayList<>(completeTurn("EZY1", "LGW", "2026-08-03T06:02:00"));
 		events.add(event("EZY1", "LGW", EventType.aircraftArrival, EventState.STARTED, "2026-08-03T06:03:00"));
