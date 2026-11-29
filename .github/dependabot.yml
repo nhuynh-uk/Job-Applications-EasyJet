@@ -1,5 +1,9 @@
 # Dependabot version updates. Update PRs are ordinary pull requests to main, so they
 # run the same build, security, SBOM and license workflows as any other change.
+#
+# frontend/ is deliberately not listed: it is the supplied React application, copied
+# from the upstream exercise repository by sync-exercise-assets.yml, so its
+# dependencies follow upstream rather than being updated here.
 # Security updates (for known vulnerabilities) are enabled separately in repository
 # settings and are not grouped: they stay individual so they can be reviewed and
 # merged quickly.
@@ -34,19 +38,4 @@ updates:
       gradle-minor-and-patch:
         patterns: ["*"]
         exclude-patterns: ["org.springframework.boot*", "io.spring.dependency-management"]
-        update-types: ["minor", "patch"]
-
-  - package-ecosystem: "npm"
-    directory: "/frontend"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-    open-pull-requests-limit: 5
-    commit-message:
-      prefix: "build"
-    allow:
-      - dependency-type: "direct"
-    groups:
-      npm-minor-and-patch:
-        patterns: ["*"]
         update-types: ["minor", "patch"]
