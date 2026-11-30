@@ -42,19 +42,21 @@ flowchart TD
     subgraph loader["loader - startup input"]
         parser["TurnDataParser"]
         loaderc["TurnDataLoader"]
+        loaded[("LoadedTurnData bean<br/>created once")]
         validator["TurnLifecycleValidator"]
     end
     subgraph domain["domain - plain records"]
         records["TurnEvent, AirportSla,<br/>Turn, TurnOperation"]
     end
-    config["config<br/>AppProperties, WebConfig CORS"]
+    config["config<br/>AppProperties, WebConfig (CORS, API key,<br/>rate limit), time zones, TurnDataConfig"]
 
     controller --> tps
     controller --> responses
     advice -.-> controller
     tps --> recon
     tps --> calc
-    tps --> loaderc
+    tps --> loaded
+    loaderc --> loaded
     loaderc --> parser
     loaderc --> validator
     validator --> recon
@@ -82,7 +84,7 @@ flowchart TD
     dedupe -- "unique" --> unique
     collapse --> unique["1,400 unique events"]
 
-    unique --> airports{"Every airport<br/>has an SLA?"}
+    unique --> airports{"Every airport has an SLA<br/>and a time zone?"}
     parseSla --> airports
     airports -- "no" --> failAirport["Fail startup"]
     airports -- "yes" --> recon
