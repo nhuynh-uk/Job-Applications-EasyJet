@@ -1,30 +1,40 @@
 # Running the supplied frontend against this backend
 
-Requires Node.js 22+ and Java 25. The frontend is the supplied application and is
-not modified.
+Requires Node.js 22.12 or newer (the supplied Vite version needs it) and a JDK 17+ to run Gradle,
+which fetches Java 25 itself. The frontend is the supplied application and is not modified.
 
 ```bash
-# 1. backend (http://localhost:8080)
-./gradlew bootRun
+# 1. backend (http://localhost:8080), from the repository root
+./gradlew bootRun                     # Windows: gradlew.bat bootRun
 
 # 2. frontend, in another terminal
 cd frontend
 npm ci
-printf 'VITE_USE_MOCK_API=false\nVITE_API_BASE_URL=http://localhost:8080\n' > .env.local
-npm run dev        # http://localhost:5173
+cp .env.example .env.local            # Windows: copy .env.example .env.local
+#    then edit .env.local and set VITE_USE_MOCK_API=false
+npm run dev                           # http://localhost:5173
 ```
 
-`frontend/.env.local` is git-ignored and must not be committed. If port 8080 is
-taken, start the backend with `SERVER_PORT=8081 ./gradlew bootRun` and point
-`VITE_API_BASE_URL` at it. The backend allows the `http://localhost:5173` origin by
-default; use `APP_CORS_ALLOWED_ORIGINS` for another frontend origin.
+`frontend/.env.local` is git-ignored and must not be committed. `.env.example` already points
+`VITE_API_BASE_URL` at `http://localhost:8080`.
+
+**Check you're on real data:** Luton shows **46.4%**. Any other figure means demo mode is still on.
+Vite reads `.env.local` only at startup, so restart `npm run dev` after editing it.
+
+**If a port is taken** (these work on every platform):
+- **Backend:** run `./gradlew bootRun --args="--server.port=8081"`, then set `VITE_API_BASE_URL` to
+  match.
+- **Vite on 5174:** add `--app.cors.allowed-origins=http://localhost:5174` to the backend's `--args`.
 
 ## Frontend checks
 
+Run these with **no** `.env.local` present, so rename or delete it first:
+
 ```bash
 cd frontend
-rm -f .env.local   # see below
-npm test && npm run lint && npm run build
+npm test
+npm run lint
+npm run build
 ```
 
 The supplied unit tests assume the default environment. With no `.env.local`, all 61 pass. With a

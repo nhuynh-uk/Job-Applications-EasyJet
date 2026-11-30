@@ -2,8 +2,7 @@
 
 ## Reviewing this in 10 minutes
 
-1. **Run it** (2 min): the [README quickstart](../README.md#quickstart). `./gradlew bootRun`, then the
-   dashboard.
+1. **Run it** (2 min): the [README quickstart](../README.md#quickstart).
 2. **What the data hides** (3 min): [DATA_FINDINGS.md](DATA_FINDINGS.md). It covers the quirks, why
    every airport performs alike, and what does (and doesn't) drive missed targets.
 3. **The key decisions** (3 min): the [decision records](architecture/decisions/README.md). Start with
@@ -35,7 +34,8 @@
 
 | Document | What's in it |
 |---|---|
-| [FRONTEND_INTEGRATION.md](FRONTEND_INTEGRATION.md) | Running the supplied dashboard against the backend |
+| [CONFIGURATION.md](CONFIGURATION.md) | Every setting, its environment variable and default |
+| [FRONTEND_INTEGRATION.md](FRONTEND_INTEGRATION.md) | Running the supplied dashboard against the backend, and its checks |
 | [DEVELOPMENT_CONTAINER.md](DEVELOPMENT_CONTAINER.md) | VS Code Dev Container |
 | [AWS_CONFIGURATION.md](AWS_CONFIGURATION.md) | Deployment-only configuration mapping; nothing needed locally |
 
@@ -52,3 +52,14 @@
 
 [reference/ASSIGNMENT.md](reference/ASSIGNMENT.md), [reference/contracts/](reference/contracts/) and
 [reference/UPSTREAM_SNAPSHOT.md](reference/UPSTREAM_SNAPSHOT.md).
+
+## Repository map
+
+| Path | Contents |
+|---|---|
+| `src/main`, `src/test` | Backend and tests |
+| `data/` | Supplied event and SLA files (read-only) |
+| `frontend/` | Supplied React dashboard (kept in step with the exercise repository) |
+| `docs/` | This documentation |
+| `scripts/` | CI tooling and the independent data analysis (`analyse_turn_data.py`) |
+| `.github/workflows/` | CI: build and test, security scans, licences, SBOM, releases ([delivery/CI_CD.md](delivery/CI_CD.md)) |

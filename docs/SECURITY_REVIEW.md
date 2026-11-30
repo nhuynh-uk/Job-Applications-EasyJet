@@ -23,9 +23,8 @@ beyond running its checks.
 
 ## Coverage
 
-`./gradlew clean build` enforces 80% line coverage. Measured coverage is 695 of 697
-lines and 232 of 238 branches; the only uncovered lines are the `main` method that
-starts Spring Boot.
+`./gradlew clean build` enforces 80% line coverage. In practice the only uncovered lines are the
+`main` method that starts Spring Boot; exact figures are in the JaCoCo report attached to each CI run.
 Edge-case tests added in this story: missing range bounds, departure with a
 `STARTED` event, absent event fields, SLA files with no rows, airport-code
 sanitising, and every error status.

@@ -11,9 +11,14 @@ order. A turn is arrival, then four operations (each `STARTED` then `COMPLETED`)
 - **Reconstruction:** group by flight and airport, sort by instant (see ADR-005), and close a turn at
   each completed `aircraftDeparture`. Input order is irrelevant.
 - **A valid turn has:**
-  - exactly one completed arrival and one completed departure;
+  - exactly one completed arrival and one completed departure, with every operation between them;
   - exactly one start and one completion per operation;
-  - no completion before its start.
+  - no completion before its own start.
+- **Not enforced:** the order between the four operations. Overlapping operations are accepted, for
+  example cleaning starting before unloading completes. The brief describes an order, but it doesn't
+  say a different one is invalid. Every turn in the supplied data follows it
+  ([DATA_FINDINGS.md](../../DATA_FINDINGS.md)). Enforcing it would be a one-rule change if the
+  business treats overlap as a data error.
 - **One implementation:** the rules live only in `TurnReconstructor`; the startup validator
   delegates to it, so validation and calculation cannot disagree.
 

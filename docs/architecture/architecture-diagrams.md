@@ -95,7 +95,7 @@ flowchart TD
     lifecycle -- "yes" --> turns[("140 turns in memory")]
 ```
 
-## 4. Turn lifecycle accepted by the reconstructor
+## 4. Turn lifecycle (expected order, as the brief describes it)
 
 ```mermaid
 stateDiagram-v2
@@ -108,9 +108,16 @@ stateDiagram-v2
     Departed --> [*]: turn built, reported on arrival date
 ```
 
-Each operation must have exactly one `STARTED` and one `COMPLETED` event, with the
-completion not before the start. Events are sorted by time first, so input order is
-irrelevant.
+The diagram shows the order the brief describes, and the order every turn in the supplied data
+follows. The reconstructor checks less than that. After sorting by time, it enforces:
+- the turn opens with a completed arrival and closes with a completed departure, so every operation
+  falls inside that window;
+- each operation has exactly one `STARTED` and one `COMPLETED` event;
+- an operation's completion is not before its own start.
+
+It does **not** enforce the order between operations, so overlapping operations (for example,
+cleaning starting before unloading completes) are accepted. See
+[ADR-003](decisions/ADR-003-turn-identity-and-lifecycle.md).
 
 ## 5. Request: airport performance
 
@@ -122,6 +129,7 @@ sequenceDiagram
     participant CALC as PerformanceCalculator
 
     UI->>API: GET /api/airports/LGW/performance?from=&to=
+    Note over UI,API: Before the controller: request id, CORS, rate limit (429),<br/>API key if configured (401), repeated parameters (400)
     API->>API: bind from and to (400 if missing or malformed)
     API->>SVC: airportPerformance(LGW, from, to)
     SVC->>SVC: unknown code is 404, from after to is 400

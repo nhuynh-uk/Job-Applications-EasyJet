@@ -206,6 +206,23 @@ class TurnReconstructorTest {
 	}
 
 	@Test
+	void acceptsOverlappingOperationsBecauseOnlyPerOperationOrderIsEnforced() {
+		// Cleaning starts (06:05) before unloading completes (06:08). ADR-003 documents that the
+		// order between operations is not validated.
+		List<TurnEvent> events = lifecycle("EZY1", "LGW", null,
+			"2026-08-03T06:00:00", "2026-08-03T06:02:00", "2026-08-03T06:08:00", "2026-08-03T06:05:00",
+			"2026-08-03T06:12:00", "2026-08-03T06:13:00", "2026-08-03T06:20:00", "2026-08-03T06:21:00",
+			"2026-08-03T06:25:00", "2026-08-03T06:30:00");
+
+		Turn turn = reconstructor.reconstruct(events).getFirst();
+
+		assertThat(turn.operations()).extracting(op -> op.eventType()).containsExactly(
+			EventType.aircraftUnloading, EventType.aircraftCleaning,
+			EventType.aircraftLoading, EventType.departurePreparation);
+		assertThat(turn.operations().get(1).duration()).isEqualTo(Duration.ofMinutes(7));
+	}
+
+	@Test
 	void allowsZeroLengthOperationsWithIdenticalTimestamps() {
 		List<TurnEvent> events = new ArrayList<>(withoutEvent(
 			withoutEvent(completeTurn("EZY1", "LGW", "2026-08-03T06:02:00"),

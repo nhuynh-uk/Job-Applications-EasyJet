@@ -6,10 +6,14 @@ important idea: **expected values come from an independent oracle, not from the 
 ## Run it
 
 ```bash
-./gradlew clean build                         # 223 backend tests, 80% coverage gate, quality checks
+./gradlew clean build                         # Windows: gradlew.bat clean build
 python3 -m unittest discover -s scripts       # tests for the CI and analysis scripts
-cd frontend && npm test && npm run lint && npm run build   # supplied frontend (no .env.local)
 ```
+
+`./gradlew clean build` runs the backend tests, the 80% coverage gate and the quality checks. The
+current test count and coverage are in the build output and the latest CI run (the JaCoCo report is
+attached to each run as `backend-reports`); they aren't repeated here so this page can't go stale. For the supplied frontend's own checks, see
+[FRONTEND_INTEGRATION.md](FRONTEND_INTEGRATION.md#frontend-checks).
 
 ## Layers
 
@@ -39,8 +43,8 @@ cd frontend && npm test && npm run lint && npm run build   # supplied frontend (
 - **Mutation-checked guards.** For important guards (the Tomcat error valve, the drift test, the
   required-check test, the licence checker), the code was removed or the input broken to confirm
   the test fails.
-- **Coverage as a floor, not a goal.** The gate is 80%. Actual coverage is 695 of 697 lines and 232
-  of 238 branches; only `main` is wholly uncovered.
+- **Coverage as a floor, not a goal.** The build fails below 80% line coverage. In practice the
+  only uncovered lines are the Spring Boot `main` method; the JaCoCo report shows the exact figures.
 
 ## Not done yet
 
