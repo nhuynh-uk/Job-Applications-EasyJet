@@ -31,7 +31,7 @@ This checklist is based on the original EasyJet email and take-home assignment P
 
 ## Final submission check
 
-- [x] Backend starts from the documented quickstart (verified from a fresh clone; also builds on a machine with only JDK 21).
+- [x] Backend starts from the documented quickstart (verified from a fresh clone; on a machine with only JDK 21, Gradle downloaded the Java 25 toolchain and the build passed with tests skipped).
 - [x] Supplied React application works against the backend (headless-browser walk-through).
 - [x] Automated backend tests pass (223) and run in CI on every pull request.
 - [x] Frontend tests, lint and build pass.

@@ -6,13 +6,16 @@ deployed there. No AWS dependency has been added to the project.
 
 ## Local configuration (default)
 
-All settings come from `application.properties` with environment-variable overrides:
+All settings come from `application.properties` with environment-variable overrides. The full table
+is in the [README](../README.md#configuration). The settings a deployment would most likely change:
 
 | Property | Environment variable | Default |
 |---|---|---|
 | `app.data.events-path` | `APP_DATA_EVENTS_PATH` | `data/turn-events.json` |
 | `app.data.slas-path` | `APP_DATA_SLAS_PATH` | `data/airport-slas.md` |
 | `app.cors.allowed-origins` | `APP_CORS_ALLOWED_ORIGINS` | `http://localhost:5173` (comma-separated list) |
+| `app.security.api-keys` | `APP_SECURITY_API_KEYS` | empty (check off) |
+| `app.rate-limit.requests-per-minute` | `APP_RATE_LIMIT_REQUESTS_PER_MINUTE` | `300` |
 | `server.port` | `SERVER_PORT` | `8080` |
 
 ## What would live where in AWS

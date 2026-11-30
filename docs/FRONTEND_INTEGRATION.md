@@ -27,11 +27,10 @@ rm -f .env.local   # see below
 npm test && npm run lint && npm run build
 ```
 
-The supplied unit tests read Vite's environment, and 4 to 7 of them fail when a
-`.env.local` that disables demo mode exists (they assume the defaults). Run the
-checks without `.env.local`, or with `VITE_USE_MOCK_API=true`, which still leaves
-4 failures in `config.test.ts` that expect no base URL. This is a property of the
-supplied tests, not of the backend, and the frontend was left unchanged.
+The supplied unit tests assume the default environment. With no `.env.local`, all 61 pass. With a
+`.env.local` that disables demo mode, 7 fail: 3 in `config.test.ts`, 3 in `client.test.ts` and 1 in
+`Masthead.test.tsx`. Run the checks without `.env.local`. This is a property of the supplied tests,
+not of the backend, and the frontend was left unchanged.
 
 ## Verified
 
