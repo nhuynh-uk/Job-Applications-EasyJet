@@ -6,10 +6,13 @@ important idea: **expected values come from an independent oracle, not from the 
 ## Run it
 
 ```bash
-./gradlew clean build                         # 223 backend tests, 80% coverage gate, quality checks
+./gradlew clean build                         # Windows: gradlew.bat clean build
 python3 -m unittest discover -s scripts       # tests for the CI and analysis scripts
-cd frontend && npm test && npm run lint && npm run build   # supplied frontend (no .env.local)
 ```
+
+`./gradlew clean build` runs the backend tests (224 at the time of writing), the 80% coverage gate
+and the quality checks. For the supplied frontend's own checks, see
+[FRONTEND_INTEGRATION.md](FRONTEND_INTEGRATION.md#frontend-checks).
 
 ## Layers
 

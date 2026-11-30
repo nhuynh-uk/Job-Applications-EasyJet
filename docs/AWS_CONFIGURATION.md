@@ -7,7 +7,7 @@ deployed there. No AWS dependency has been added to the project.
 ## Local configuration (default)
 
 All settings come from `application.properties` with environment-variable overrides. The full table
-is in the [README](../README.md#configuration). The settings a deployment would most likely change:
+is in [CONFIGURATION.md](CONFIGURATION.md). The settings a deployment would most likely change:
 
 | Property | Environment variable | Default |
 |---|---|---|
