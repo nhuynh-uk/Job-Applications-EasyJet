@@ -3,6 +3,7 @@ package uk.nhuynh.easyjet.turnperformance.config;
 import module java.base;
 
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -25,9 +26,18 @@ public class WebConfig implements WebMvcConfigurer {
 
 	private final AppProperties appProperties;
 	private final ApiKeyInterceptor apiKeys;
+	private final String actuatorBasePath;
 
-	public WebConfig(AppProperties appProperties) {
+	/**
+	 * @param actuatorBasePath where the actuator is served; read as a plain property so this works in
+	 *                         web-layer test slices, which do not load the actuator's own properties
+	 */
+	public WebConfig(
+		AppProperties appProperties,
+		@Value("${management.endpoints.web.base-path:/actuator}") String actuatorBasePath
+	) {
 		this.appProperties = appProperties;
+		this.actuatorBasePath = actuatorBasePath;
 		this.apiKeys = new ApiKeyInterceptor(appProperties.getSecurity().getApiKeys());
 	}
 
@@ -54,8 +64,9 @@ public class WebConfig implements WebMvcConfigurer {
 	@Bean
 	public FilterRegistrationBean<ActuatorApiKeyFilter> actuatorApiKeyFilter() {
 		FilterRegistrationBean<ActuatorApiKeyFilter> registration =
-			new FilterRegistrationBean<>(new ActuatorApiKeyFilter(apiKeys));
-		registration.addUrlPatterns("/actuator", "/actuator/*");
+			new FilterRegistrationBean<>(new ActuatorApiKeyFilter(apiKeys, actuatorBasePath));
+		String base = ActuatorApiKeyFilter.withoutTrailingSlash(actuatorBasePath);
+		registration.addUrlPatterns(base.isEmpty() ? new String[] {"/*"} : new String[] {base, base + "/*"});
 		registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
 		return registration;
 	}

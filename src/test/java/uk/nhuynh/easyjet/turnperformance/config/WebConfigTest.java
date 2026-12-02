@@ -20,7 +20,7 @@ class WebConfigTest {
 	void shouldConfigureCorsFromProperties() {
 		AppProperties appProperties = new AppProperties();
 		appProperties.getCors().setAllowedOrigins(List.of("http://localhost:5173"));
-		WebConfig webConfig = new WebConfig(appProperties);
+		WebConfig webConfig = new WebConfig(appProperties, "/actuator");
 
 		CorsRegistry registry = mock(CorsRegistry.class);
 		CorsRegistration registration = mock(CorsRegistration.class, RETURNS_SELF);

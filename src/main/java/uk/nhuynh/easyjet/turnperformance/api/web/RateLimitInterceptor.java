@@ -25,7 +25,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * <p>Memory and CPU are bounded: at most {@code maxTrackedClients} addresses are remembered. When
  * that many are active, further new addresses share one overflow bucket (so a flood of distinct
  * addresses is throttled together and cannot push out clients already being tracked), and the
- * scan that frees idle entries runs at most once per {@link #SWEEP_INTERVAL_NANOS}, not per request.
+ * scan that frees idle entries runs at most every 30 seconds, not per request.
  */
 public class RateLimitInterceptor implements HandlerInterceptor {
 
