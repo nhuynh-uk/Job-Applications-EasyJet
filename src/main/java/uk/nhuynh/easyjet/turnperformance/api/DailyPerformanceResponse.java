@@ -5,7 +5,7 @@ import module java.base;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-import uk.nhuynh.easyjet.turnperformance.service.DailyPerformance;
+import uk.nhuynh.easyjet.turnperformance.domain.performance.DailyPerformance;
 
 public record DailyPerformanceResponse(
 	LocalDate date,

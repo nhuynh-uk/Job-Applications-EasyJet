@@ -97,7 +97,8 @@ flowchart LR
 ```
 
 Package dependencies, the startup decision flow, the turn lifecycle and a request sequence are in
-[docs/architecture/architecture-diagrams.md](docs/architecture/architecture-diagrams.md).
+[docs/architecture/architecture-diagrams.md](docs/architecture/architecture-diagrams.md). An
+architecture test (ArchUnit) fails the build if a package dependency breaks those rules.
 
 ## Design notes
 

@@ -7,7 +7,8 @@ The input is two read-only files: about 1,400 events and five SLA rows. The API 
 inclusive date ranges. The exercise asks for a locally runnable, cross-platform service.
 
 ## Decision
-- Load and validate both files once at startup into an immutable `LoadedTurnData` bean.
+- Load and validate both files once at startup into an immutable `LoadedTurnData` bean (a
+  `domain` record, created in `config.TurnDataConfig`).
 - Reconstruct turns once and index them by airport and arrival date.
 - Calculate each response on request from the turns in its range. There is no database, cache
   layer or queue.

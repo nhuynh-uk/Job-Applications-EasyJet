@@ -20,6 +20,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import uk.nhuynh.easyjet.turnperformance.api.web.ApiKeyInterceptor;
+
 @SpringBootTest(properties = "app.security.api-keys=first-key,second-key")
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)

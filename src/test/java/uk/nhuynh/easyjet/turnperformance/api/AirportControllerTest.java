@@ -19,15 +19,15 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import uk.nhuynh.easyjet.turnperformance.application.AirportNotFoundException;
+import uk.nhuynh.easyjet.turnperformance.application.TurnPerformanceService;
 import uk.nhuynh.easyjet.turnperformance.domain.AirportSla;
 import uk.nhuynh.easyjet.turnperformance.domain.EventType;
-import uk.nhuynh.easyjet.turnperformance.service.AirportNotFoundException;
-import uk.nhuynh.easyjet.turnperformance.service.AirportPerformance;
-import uk.nhuynh.easyjet.turnperformance.service.DailyPerformance;
-import uk.nhuynh.easyjet.turnperformance.service.InvalidDateRangeException;
-import uk.nhuynh.easyjet.turnperformance.service.OperationResult;
-import uk.nhuynh.easyjet.turnperformance.service.TurnPerformanceService;
-import uk.nhuynh.easyjet.turnperformance.service.TurnResult;
+import uk.nhuynh.easyjet.turnperformance.domain.performance.AirportPerformance;
+import uk.nhuynh.easyjet.turnperformance.domain.performance.DailyPerformance;
+import uk.nhuynh.easyjet.turnperformance.domain.performance.InvalidDateRangeException;
+import uk.nhuynh.easyjet.turnperformance.domain.performance.OperationResult;
+import uk.nhuynh.easyjet.turnperformance.domain.performance.TurnResult;
 
 /** Contract tests: JSON field names and types against docs/reference/contracts/api-contract.md. */
 @WebMvcTest(AirportController.class)
