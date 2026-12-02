@@ -16,6 +16,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * Optional shared-secret authentication. Off when no keys are configured (the default, so the
  * supplied browser dashboard keeps working locally). When keys are set, every API request must
  * send one of them in {@code X-API-Key}; keys are compared in constant time and never logged.
+ * {@link ActuatorApiKeyFilter} applies the same check to the actuator endpoints.
  *
  * <p>This is a minimal control for a single service. A real deployment would put OAuth2/OIDC
  * at the gateway or use Spring Security's resource-server support instead.
@@ -23,6 +24,8 @@ import jakarta.servlet.http.HttpServletResponse;
 public class ApiKeyInterceptor implements HandlerInterceptor {
 
 	public static final String HEADER = "X-API-Key";
+	/** The {@code WWW-Authenticate} challenge sent with every 401. */
+	public static final String CHALLENGE = "ApiKey header=\"" + HEADER + "\"";
 
 	private final List<byte[]> keys;
 
@@ -39,21 +42,23 @@ public class ApiKeyInterceptor implements HandlerInterceptor {
 
 	@Override
 	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-		if (!enabled() || CorsUtils.isPreFlightRequest(request)) {
+		if (!enabled() || CorsUtils.isPreFlightRequest(request) || accepts(request)) {
 			return true;
 		}
+		throw new ApiKeyRequiredException();
+	}
+
+	/** Whether the request carries one of the configured keys. */
+	boolean accepts(HttpServletRequest request) {
 		String supplied = request.getHeader(HEADER);
 		if (supplied == null) {
-			throw new ApiKeyRequiredException();
+			return false;
 		}
 		byte[] candidate = supplied.getBytes(StandardCharsets.UTF_8);
 		boolean match = false;
 		for (byte[] key : keys) {
 			match |= MessageDigest.isEqual(key, candidate);
 		}
-		if (!match) {
-			throw new ApiKeyRequiredException();
-		}
-		return true;
+		return match;
 	}
 }

@@ -61,7 +61,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(ApiKeyRequiredException.class)
 	public ResponseEntity<ProblemDetail> unauthenticated(ApiKeyRequiredException exception) {
 		return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-			.header(HttpHeaders.WWW_AUTHENTICATE, "ApiKey header=\"" + ApiKeyInterceptor.HEADER + "\"")
+			.header(HttpHeaders.WWW_AUTHENTICATE, ApiKeyInterceptor.CHALLENGE)
 			.body(ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, exception.getMessage()));
 	}
 

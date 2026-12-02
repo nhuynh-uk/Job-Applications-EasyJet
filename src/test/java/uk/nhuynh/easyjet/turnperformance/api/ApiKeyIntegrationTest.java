@@ -67,4 +67,29 @@ class ApiKeyIntegrationTest {
 	void healthStaysOpenForProbes() throws Exception {
 		mockMvc.perform(get("/actuator/health")).andExpect(status().isOk());
 	}
+
+	@Test
+	void metricsNeedTheKeyToo() throws Exception {
+		mockMvc.perform(get("/actuator/metrics"))
+			.andExpect(status().isUnauthorized())
+			.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+			.andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "ApiKey header=\"X-API-Key\""))
+			.andExpect(jsonPath("$.status").value(401))
+			.andExpect(jsonPath("$.detail").value("A valid X-API-Key header is required."))
+			.andExpect(jsonPath("$.requestId").isNotEmpty());
+		mockMvc.perform(get("/actuator/metrics/turnperformance.turns")).andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/actuator/metrics").header(ApiKeyInterceptor.HEADER, "guess"))
+			.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void metricsAreServedWithAValidKey() throws Exception {
+		mockMvc.perform(get("/actuator/metrics/turnperformance.turns").header(ApiKeyInterceptor.HEADER, "first-key"))
+			.andExpect(status().isOk());
+	}
+
+	@Test
+	void theActuatorIndexNeedsTheKey() throws Exception {
+		mockMvc.perform(get("/actuator")).andExpect(status().isUnauthorized());
+	}
 }

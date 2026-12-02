@@ -146,7 +146,8 @@ alternatives rejected.
    done. One to two days.
 
 Smaller items: structured JSON logs and tracing, a Dockerfile and image scan, a Playwright
-end-to-end test, Swagger UI in development, and pagination for large ranges.
+end-to-end test, Swagger UI in development, and opt-in pagination of the airport detail's turns
+(see [next API additions](docs/FROM_FILE_TO_STREAM.md#next-api-additions)).
 
 ## Use of AI
 

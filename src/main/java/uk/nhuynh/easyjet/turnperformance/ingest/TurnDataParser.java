@@ -105,6 +105,10 @@ public class TurnDataParser {
 			throw new IllegalStateException("Failed to parse turn events file: " + eventsPath, exception);
 		}
 
+		if (jsonRecords == null || jsonRecords.isEmpty()) {
+			throw new IllegalStateException("No turn events were parsed from file: " + eventsPath);
+		}
+
 		List<TurnEvent> parsed = new ArrayList<>(jsonRecords.size());
 		for (int index = 0; index < jsonRecords.size(); index++) {
 			TurnEventJsonRecord jsonRecord = jsonRecords.get(index);
