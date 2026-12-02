@@ -22,6 +22,17 @@ flowchart LR
     files -- "read once at startup" --> backend
 ```
 
+**Reading the diagram**
+- The dashboard is the supplied app, unchanged. The backend fits its contract, not the reverse.
+- Only the browser origins listed in `app.cors.allowed-origins` can call the API (the Vite address by
+  default), and only with `GET` and `OPTIONS`.
+- The files are an input, not a database. They are read once, never written, and a load failure stops
+  startup ([ADR-004](decisions/ADR-004-fail-fast-on-invalid-data.md)).
+- What is deliberately missing: a database, a queue and an authentication service. The optional API key
+  and the rate limit run inside the service; real authentication belongs at a gateway. The streaming
+  alternative is in [FROM_FILE_TO_STREAM.md](../FROM_FILE_TO_STREAM.md).
+- The ports are defaults and can be overridden (`server.port`).
+
 ## 2. Packages and dependencies
 
 Every arrow points downwards and there are no cycles. `config` is the composition root: it
@@ -39,7 +50,7 @@ flowchart TD
     subgraph apiLayer["api - HTTP only"]
         controller["api<br/>AirportController, response records"]
         error["api.error<br/>ApiExceptionHandler, ProblemDetailEnricher,<br/>ProblemErrorController, ProblemJsonErrorReportValve"]
-        filter["api.web<br/>RequestIdFilter, RateLimitInterceptor,<br/>ApiKeyInterceptor, SingleValuedParametersInterceptor"]
+        filter["api.web<br/>RequestIdFilter, RateLimitInterceptor,<br/>ApiKeyInterceptor, ActuatorApiKeyFilter,<br/>SingleValuedParametersInterceptor, LogSafe"]
     end
     application["application<br/>TurnPerformanceService (turns indexed in memory),<br/>TurnDataMetrics, AirportNotFoundException"]
     ingest["ingest - startup input<br/>TurnDataLoader, TurnDataParser,<br/>TurnLifecycleValidator"]
@@ -67,6 +78,18 @@ flowchart TD
     performance --> domain
 ```
 
+**Reading the diagram**
+- **Why `config` has so many arrows:** it is the only place that knows the concrete classes, because it
+  wires them together. Nothing depends on `config` except the main class, so it cannot create a cycle.
+- **Why `ingest` points at `domain.performance`:** the startup validator calls `TurnReconstructor`, the
+  same code the calculation uses, so loading and calculating cannot disagree about what a valid turn is.
+- **Why `api.error` points at `api.web`:** problem documents reuse the request id and the log-safe
+  formatting. `api.web` itself depends on no other project package, so it could be lifted out whole.
+- **What `domain` does not know:** Spring, HTTP, files and the other packages. That is why the calculator
+  is plain Java and cheap to test.
+- **Where the rules live:** each rule above is a named test in `ArchitectureTest`, for example
+  `domainDependsOnlyOnTheJdk` and `apiWebDependsOnNoOtherProjectPackage`.
+
 ## 3. Startup: load, validate, reconstruct
 
 ```mermaid
@@ -75,7 +98,7 @@ flowchart TD
     sla[("airport-slas.md")] --> parseSla
 
     parseSla["Parse SLA table<br/>unparseable or non-positive row stops startup"]
-    parse["Parse events<br/>blank field, unknown enum or<br/>timezone offset stops startup"]
+    parse["Parse events<br/>blank field, unknown event type or state,<br/>or unparseable timestamp stops startup"]
     parse --> dedupe
 
     dedupe{"Same eventId<br/>repeated?"}
@@ -89,11 +112,27 @@ flowchart TD
     airports -- "no" --> failAirport["Fail startup"]
     airports -- "yes" --> recon
 
-    recon["TurnReconstructor<br/>group by flight + airport,<br/>sort by time, split at departure"]
+    recon["TurnReconstructor<br/>resolve each time in its airport's zone,<br/>group by flight + airport,<br/>sort by time, split at departure"]
     recon --> lifecycle{"Complete valid<br/>lifecycle?"}
-    lifecycle -- "no" --> failLife["Fail startup naming<br/>flight, airport and rule"]
+    lifecycle -- "no" --> failLife["Fail startup naming<br/>flight, airport and rule<br/>(or the time that cannot be resolved)"]
     lifecycle -- "yes" --> turns[("140 turns in memory")]
 ```
+
+**Reading the diagram**
+- **Every diamond ends in a named failure except one.** Only an identical repeat is tolerated, and it is
+  logged with a count and sample IDs, not hidden ([ADR-002](decisions/ADR-002-duplicate-events.md)).
+  Everything else stops startup, which is the fail-fast choice in
+  [ADR-004](decisions/ADR-004-fail-fast-on-invalid-data.md).
+- **The order matters.** Repeats are collapsed first, so a repeated event cannot look like a second
+  lifecycle. Airports are checked next, because reconstruction needs each airport's time zone to place
+  an event in time.
+- **Time is resolved inside reconstruction**, by `AirportTimeZones.toZoned`. A local time that never
+  existed, or happened twice, is rejected there, and an explicit offset in the source is honoured
+  ([ADR-005](decisions/ADR-005-time-zones-and-daylight-saving.md)).
+- **The output is immutable and indexed** by airport and arrival date, which is what lets each request
+  read only the turns in its range.
+- **In the code:** `TurnDataLoader.load` runs the steps; `TurnDataParser` does the parsing and
+  de-duplication; `TurnLifecycleValidator` and `TurnReconstructor` do the checks.
 
 ## 4. Turn lifecycle (expected order, as the brief describes it)
 
@@ -114,6 +153,8 @@ follows. The reconstructor checks less than that. After sorting by time, it enfo
   falls inside that window;
 - each operation has exactly one `STARTED` and one `COMPLETED` event;
 - an operation's completion is not before its own start.
+
+In the code this is `TurnReconstructor.buildTurn`, and the same rules run at startup and per request.
 
 It does **not** enforce the order between operations, so overlapping operations (for example,
 cleaning starting before unloading completes) are accepted. See
@@ -139,3 +180,18 @@ sequenceDiagram
     SVC-->>API: AirportPerformance
     API-->>UI: 200 JSON, empty collections if no turns
 ```
+
+**Reading the diagram**
+- **The note is the request pipeline, in order:** `RequestIdFilter` (gives every request an id, returned
+  in `X-Request-Id`), CORS, the per-client rate limit, the optional API key, then the check for repeated
+  parameters. A request can be refused at any of these before the controller runs.
+- **Every error is the same shape.** All the failure points above become RFC 9457 problem documents
+  carrying the same request id, which also appears in the logs
+  ([ADR-007](decisions/ADR-007-api-input-and-error-rules.md)).
+- **The service does no I/O.** It looks up turns by airport and date range from memory, and the
+  calculator is a pure function over them.
+- **Rounding happens last.** Averages and SLA comparisons use exact durations, and each published value
+  is rounded once ([ADR-006](decisions/ADR-006-calculation-and-rounding.md)).
+- **Not drawn:** a date range over the configured limit is a `400`, responses carry an `ETag` and
+  `Cache-Control: no-cache`, so an unchanged response is a `304`, and the actuator health and metrics
+  endpoints bypass the controller (metrics need the key when keys are set).
