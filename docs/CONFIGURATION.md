@@ -24,11 +24,16 @@ A setting can be overridden in three ways, which all work on macOS, Linux and Wi
 
 The rate limit keys on the client address. Behind a trusted proxy, set
 `server.forward-headers-strategy=native` so that is the real client address. Don't set it without a
-proxy, because clients could then forge their address.
+proxy, because clients could then forge their address. The limiter remembers at most
+`app.rate-limit.max-tracked-clients` addresses (10,000 by default). Beyond that, new addresses share
+a single allowance, so a flood of distinct addresses is throttled together and cannot evict or slow
+the clients already tracked.
 
 ## Observability
 
 - Every response carries an `X-Request-Id`, which also appears in the logs and in error bodies.
 - `/actuator/health` is open for probes.
-- `/actuator/metrics` exposes request metrics and data-quality gauges (`turnperformance.*`). In a
-  deployment, serve actuator on an internal port with `management.server.port`.
+- `/actuator/metrics` exposes request metrics and data-quality gauges (`turnperformance.*`). When API
+  keys are set, everything under `/actuator` except health needs the same `X-API-Key` as the API.
+  Even so, in a deployment, serve actuator on an internal port with `management.server.port`; the key
+  check does not apply on a separate management port, which should simply not be reachable publicly.

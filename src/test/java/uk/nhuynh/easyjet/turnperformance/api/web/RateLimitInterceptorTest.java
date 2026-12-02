@@ -97,4 +97,45 @@ class RateLimitInterceptorTest {
 
 		assertThat(small.trackedClients()).isEqualTo(1);
 	}
+
+	@Test
+	void clientsBeyondTheTrackingLimitShareOneOverflowBucketSoMemoryStaysBounded() {
+		RateLimitInterceptor small = new RateLimitInterceptor(3, 2, now::get);
+		callOn(small, "10.0.0.1");
+		callOn(small, "10.0.0.2");
+
+		for (int i = 0; i < 3; i++) {
+			assertThat(callOn(small, "10.0.1." + i)).isTrue();
+		}
+		assertThatThrownBy(() -> callOn(small, "10.0.2.0")).isInstanceOf(RateLimitExceededException.class);
+		assertThat(small.trackedClients()).isEqualTo(2);
+	}
+
+	@Test
+	void trackedClientsKeepTheirOwnAllowanceWhileTheOverflowBucketIsExhausted() {
+		RateLimitInterceptor small = new RateLimitInterceptor(3, 1, now::get);
+		callOn(small, "10.0.0.1");
+		for (int i = 0; i < 3; i++) {
+			callOn(small, "10.0.1." + i);
+		}
+
+		assertThat(callOn(small, "10.0.0.1")).isTrue();
+	}
+
+	@Test
+	void anUntrackedClientIsTrackedOnceAnIdleSlotIsSwept() {
+		RateLimitInterceptor small = new RateLimitInterceptor(3, 1, now::get);
+		callOn(small, "10.0.0.1");
+		now.addAndGet(180_000_000_000L); // the first client has been idle for 3 minutes
+
+		assertThat(callOn(small, "10.0.0.2")).isTrue();
+
+		assertThat(small.trackedClients()).isEqualTo(1);
+	}
+
+	private boolean callOn(RateLimitInterceptor target, String address) {
+		MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/airports/slas");
+		request.setRemoteAddr(address);
+		return target.preHandle(request, new MockHttpServletResponse(), new Object());
+	}
 }

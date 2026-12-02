@@ -143,6 +143,22 @@ class TurnDataParserTest {
 	}
 
 	@Test
+	void shouldFailWhenTheEventsFileHoldsNoEvents() throws IOException {
+		Path emptyList = tempDir.resolve("empty.json");
+		Files.writeString(emptyList, "[]");
+		Path jsonNull = tempDir.resolve("null.json");
+		Files.writeString(jsonNull, "null");
+
+		assertThatThrownBy(() -> parser.parseTurnEvents(emptyList))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("No turn events were parsed from file")
+			.hasMessageContaining("empty.json");
+		assertThatThrownBy(() -> parser.parseTurnEvents(jsonNull))
+			.isInstanceOf(IllegalStateException.class)
+			.hasMessageContaining("No turn events were parsed from file");
+	}
+
+	@Test
 	void shouldFailClearlyWhenSlaFileIsMissing() {
 		Path missingSlaFile = tempDir.resolve("missing-slas.md");
 

@@ -63,9 +63,15 @@ policy switch, `app.data.invalid-turns=fail|exclude` (ADR-004):
 
 ## Next API additions
 
-Both are additive (the supplied frontend ignores unknown fields), so the contract doesn't break:
+All three are additive or opt-in (the supplied frontend ignores unknown fields and sends no paging parameters), so the contract doesn't break:
 - **`missedTargetContributors` on each airport summary:** per step, the number of missed turns where
   it was the primary contributor and the overrun minutes attributed to it. The definition and
   baseline are stated alongside, because the answer depends on them ([DATA_FINDINGS.md](DATA_FINDINGS.md)).
 - **`idleMinutes` on each turn:** the waiting time between operations, about 20% of a turn and
   invisible today.
+- **Opt-in paging of an airport's `turns`:** optional `limit` and `offset` parameters, with a
+  `nextOffset` field next to the list. With neither supplied the response is identical to today's,
+  so the dashboard, which renders the whole list, is unaffected. The summary figures and daily
+  rows keep covering every turn in the range, not just the returned page. Bad values (negative,
+  or above a maximum) are rejected with a `400` like any other input (ADR-007). Paging by default
+  would be the wrong choice: the dashboard would silently show only the first page.
