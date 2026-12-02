@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import uk.nhuynh.easyjet.turnperformance.service.TurnResult;
+import uk.nhuynh.easyjet.turnperformance.domain.performance.TurnResult;
 
 public record TurnResponse(
 	String flightNumber,

@@ -24,47 +24,46 @@ flowchart LR
 
 ## 2. Packages and dependencies
 
-Dependencies point downwards; `domain` depends on nothing. `service` knows nothing
-about HTTP, and `loader` knows nothing about calculations.
+Every arrow points downwards and there are no cycles. `config` is the composition root: it
+binds the `app.*` properties and passes plain values (file paths, the maximum date range) to the
+beans it creates, so only the main class depends on it. `domain` and `domain.performance` use
+nothing but the JDK. `application` knows nothing about HTTP or files, `ingest` knows nothing
+about the API, and `api` never reads files or configuration. `ArchitectureTest` (ArchUnit) fails
+the build if any of these rules is broken.
 
 ```mermaid
 flowchart TD
-    subgraph api["api - HTTP only"]
-        controller["AirportController"]
-        responses["Response records"]
-        advice["ApiExceptionHandler<br/>RFC 9457 problems"]
+    main["TurnPerformanceBackendApplication"]
+    config["config - composition root<br/>AppProperties, WebConfig, TimeZoneConfig,<br/>TurnDataConfig, ErrorResponseConfig"]
+    subgraph apiLayer["api - HTTP only"]
+        controller["api<br/>AirportController, response records"]
+        error["api.error<br/>ApiExceptionHandler, ProblemDetailEnricher,<br/>ProblemErrorController, ProblemJsonErrorReportValve"]
+        filter["api.web<br/>RequestIdFilter, RateLimitInterceptor,<br/>ApiKeyInterceptor, SingleValuedParametersInterceptor"]
     end
-    subgraph service["service - application logic"]
-        tps["TurnPerformanceService<br/>holds turns in memory"]
-        recon["TurnReconstructor"]
-        calc["PerformanceCalculator<br/>pure functions"]
+    application["application<br/>TurnPerformanceService (turns indexed in memory),<br/>TurnDataMetrics, AirportNotFoundException"]
+    ingest["ingest - startup input<br/>TurnDataLoader, TurnDataParser,<br/>TurnLifecycleValidator"]
+    subgraph domainLayer["domain - plain Java, no Spring"]
+        performance["domain.performance<br/>TurnReconstructor, PerformanceCalculator,<br/>result records, InvalidDateRangeException"]
+        domain["domain<br/>TurnEvent, AirportSla, AirportTimeZones,<br/>Turn, TurnOperation, LoadedTurnData"]
     end
-    subgraph loader["loader - startup input"]
-        parser["TurnDataParser"]
-        loaderc["TurnDataLoader"]
-        loaded[("LoadedTurnData bean<br/>created once")]
-        validator["TurnLifecycleValidator"]
-    end
-    subgraph domain["domain - plain records"]
-        records["TurnEvent, AirportSla,<br/>Turn, TurnOperation"]
-    end
-    config["config<br/>AppProperties, WebConfig (CORS, API key,<br/>rate limit), time zones, TurnDataConfig"]
 
-    controller --> tps
-    controller --> responses
-    advice -.-> controller
-    tps --> recon
-    tps --> calc
-    tps --> loaded
-    loaderc --> loaded
-    loaderc --> parser
-    loaderc --> validator
-    validator --> recon
-    recon --> records
-    calc --> records
-    parser --> records
-    config -.-> controller
-    config -.-> loaderc
+    main --> config
+    config --> filter
+    config --> error
+    config --> application
+    config --> ingest
+    config --> domain
+    controller --> application
+    controller --> performance
+    controller --> domain
+    error --> filter
+    error --> application
+    error --> performance
+    application --> performance
+    application --> domain
+    ingest --> performance
+    ingest --> domain
+    performance --> domain
 ```
 
 ## 3. Startup: load, validate, reconstruct

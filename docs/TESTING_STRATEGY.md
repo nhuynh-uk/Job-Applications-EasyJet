@@ -26,6 +26,7 @@ attached to each run as `backend-reports`); they aren't repeated here so this pa
 | Integration | The real wiring and real data produce the oracle's numbers | `AirportApiIntegrationTest` |
 | Data pinning | The supplied file still has the audited properties | `SuppliedDataQualityTest` |
 | Errors and edge HTTP | Problem documents everywhere, no leakage, CORS, rate limit, API key, request ids | `ApiErrorHandlingTest`, `ContainerErrorResponseTest` (raw sockets), `CorsIntegrationTest`, `ObservabilityIntegrationTest` |
+| Architecture | Package dependencies match the documented layering: no cycles, `domain` is plain Java, only the main class uses `config` | `ArchitectureTest` (ArchUnit) |
 | Scripts | Licence checker, release metadata, required-check drift, data findings | `scripts/test_*.py` |
 | Browser | The supplied dashboard works against the running backend | Manual headless-Chrome walk-through (see [FRONTEND_INTEGRATION.md](FRONTEND_INTEGRATION.md)) |
 
@@ -41,8 +42,8 @@ attached to each run as `backend-reports`); they aren't repeated here so this pa
   - DST gaps and overlaps;
   - midnight arrivals, and inclusive range ends.
 - **Mutation-checked guards.** For important guards (the Tomcat error valve, the drift test, the
-  required-check test, the licence checker), the code was removed or the input broken to confirm
-  the test fails.
+  required-check test, the licence checker, the architecture test), the code was removed, the input
+  broken or a forbidden dependency added to confirm the test fails.
 - **Coverage as a floor, not a goal.** The build fails below 80% line coverage. In practice the
   only uncovered lines are the Spring Boot `main` method; the JaCoCo report shows the exact figures.
 

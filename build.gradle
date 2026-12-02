@@ -31,6 +31,9 @@ dependencies {
 	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 	testImplementation 'io.swagger.parser.v3:swagger-parser:2.1.49'
+	// Core library only, checked from a plain JUnit Jupiter test (ArchitectureTest); its JUnit 5
+	// engine is not needed on the JUnit 6 platform.
+	testImplementation 'com.tngtech.archunit:archunit:1.5.1'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

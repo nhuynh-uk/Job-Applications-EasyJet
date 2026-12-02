@@ -13,10 +13,10 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.mvc.WebContentInterceptor;
 
-import uk.nhuynh.easyjet.turnperformance.api.ApiKeyInterceptor;
-import uk.nhuynh.easyjet.turnperformance.api.RateLimitInterceptor;
-import uk.nhuynh.easyjet.turnperformance.api.RequestIdFilter;
-import uk.nhuynh.easyjet.turnperformance.api.SingleValuedParametersInterceptor;
+import uk.nhuynh.easyjet.turnperformance.api.web.ApiKeyInterceptor;
+import uk.nhuynh.easyjet.turnperformance.api.web.RateLimitInterceptor;
+import uk.nhuynh.easyjet.turnperformance.api.web.RequestIdFilter;
+import uk.nhuynh.easyjet.turnperformance.api.web.SingleValuedParametersInterceptor;
 
 @Configuration
 public class WebConfig implements WebMvcConfigurer {

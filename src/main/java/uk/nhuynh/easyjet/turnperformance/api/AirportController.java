@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import uk.nhuynh.easyjet.turnperformance.service.TurnPerformanceService;
+import uk.nhuynh.easyjet.turnperformance.application.TurnPerformanceService;
 
 /**
  * Airport endpoints matching {@code docs/reference/contracts/api-contract.md}.

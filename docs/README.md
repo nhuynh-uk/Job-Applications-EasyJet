@@ -57,7 +57,7 @@
 
 | Path | Contents |
 |---|---|
-| `src/main`, `src/test` | Backend and tests |
+| `src/main`, `src/test` | Backend and tests; packages and their allowed dependencies are in [architecture-diagrams.md](architecture/architecture-diagrams.md#2-packages-and-dependencies) |
 | `data/` | Supplied event and SLA files (read-only) |
 | `frontend/` | Supplied React dashboard (kept in step with the exercise repository) |
 | `docs/` | This documentation |

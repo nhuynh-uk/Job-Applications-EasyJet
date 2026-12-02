@@ -19,6 +19,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import uk.nhuynh.easyjet.turnperformance.api.web.RequestIdFilter;
+
 /** Correlation ids, access logging, consistent problem shape and data-quality metrics. */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -73,16 +75,6 @@ class ObservabilityIntegrationTest {
 	}
 
 	@Test
-	void encodePathKeepsValidEscapesAndEncodesTheRest() {
-		assertThat(ProblemDetailEnricher.encodePath("/a%20b")).isEqualTo("/a%20b");
-		assertThat(ProblemDetailEnricher.encodePath("/a b")).isEqualTo("/a%20b");
-		assertThat(ProblemDetailEnricher.encodePath("/100%")).isEqualTo("/100%25");
-		assertThat(ProblemDetailEnricher.encodePath("/%zz")).isEqualTo("/%25zz");
-		assertThat(ProblemDetailEnricher.encodePath("/caf\u00e9")).isEqualTo("/caf%C3%A9");
-		assertThat(ProblemDetailEnricher.encodePath("/a?b#c")).isEqualTo("/a%3Fb%23c");
-	}
-
-	@Test
 	void frameworkProblemsGetTheSameShape() throws Exception {
 		mockMvc.perform(get("/api/airports/performance").param("to", "2026-08-09"))
 			.andExpect(status().isBadRequest())
@@ -110,12 +102,6 @@ class ObservabilityIntegrationTest {
 
 		// The raw (still percent-encoded) query is logged, so a newline cannot start a forged line.
 		assertThat(output.getOut()).doesNotContain("\nFAKE LOG LINE").contains("x=a%0AFAKE%20LOG%20LINE");
-	}
-
-	@Test
-	void printableStripsControlCharactersAndCapsLength() {
-		assertThat(RequestIdFilter.printable("a\r\nb\tc")).isEqualTo("a??b?c");
-		assertThat(RequestIdFilter.printable("x".repeat(500))).hasSize(203).endsWith("...");
 	}
 
 	@Test

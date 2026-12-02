@@ -33,6 +33,7 @@ understanding and quality. This is how that worked in practice.
 | CI ran `test` instead of `build`, so the coverage gate never ran in CI | Reading the real CI run history |
 | A fix double-encoded URLs in error bodies (`%20` became `%2520`) | A new test |
 | A design doc stated duplicate handling was undocumented; the original brief documents it | Re-reading the source brief |
+| The architecture doc said package dependencies point downwards, but four packages (`api`, `config`, `loader`, `service`) formed a cycle | Reviewing package names; the layering is now enforced by an ArchUnit test |
 
 ## My view
 

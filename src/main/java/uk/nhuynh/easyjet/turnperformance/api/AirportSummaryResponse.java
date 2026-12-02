@@ -5,7 +5,7 @@ import module java.base;
 import java.math.BigDecimal;
 import java.util.List;
 
-import uk.nhuynh.easyjet.turnperformance.service.AirportPerformance;
+import uk.nhuynh.easyjet.turnperformance.domain.performance.AirportPerformance;
 
 public record AirportSummaryResponse(
 	String airportCode,

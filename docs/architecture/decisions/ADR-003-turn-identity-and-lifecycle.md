@@ -19,8 +19,8 @@ order. A turn is arrival, then four operations (each `STARTED` then `COMPLETED`)
   say a different one is invalid. Every turn in the supplied data follows it
   ([DATA_FINDINGS.md](../../DATA_FINDINGS.md)). Enforcing it would be a one-rule change if the
   business treats overlap as a data error.
-- **One implementation:** the rules live only in `TurnReconstructor`; the startup validator
-  delegates to it, so validation and calculation cannot disagree.
+- **One implementation:** the rules live only in `TurnReconstructor` (`domain.performance`); the
+  startup validator in `ingest` delegates to it, so validation and calculation cannot disagree.
 
 ## Alternatives rejected
 - **Identity on flight number alone**: merges turns from different days.

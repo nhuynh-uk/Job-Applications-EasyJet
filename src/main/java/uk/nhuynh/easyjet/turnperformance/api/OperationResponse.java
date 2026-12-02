@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import uk.nhuynh.easyjet.turnperformance.domain.EventType;
-import uk.nhuynh.easyjet.turnperformance.service.OperationResult;
+import uk.nhuynh.easyjet.turnperformance.domain.performance.OperationResult;
 
 public record OperationResponse(
 	EventType eventType,
