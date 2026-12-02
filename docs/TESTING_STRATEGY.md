@@ -26,7 +26,7 @@ attached to each run as `backend-reports`); they aren't repeated here so this pa
 | Integration | The real wiring and real data produce the oracle's numbers | `AirportApiIntegrationTest` |
 | Data pinning | The supplied file still has the audited properties | `SuppliedDataQualityTest` |
 | Errors and edge HTTP | Problem documents everywhere, no leakage, CORS, rate limit, API key, request ids | `ApiErrorHandlingTest`, `ContainerErrorResponseTest` (raw sockets), `CorsIntegrationTest`, `ObservabilityIntegrationTest` |
-| Architecture | Package dependencies match the documented layering: no cycles, `domain` is plain Java, only the main class uses `config` | `ArchitectureTest` (ArchUnit) |
+| Architecture | Package dependencies match the documented layering: no cycles, `domain` is plain Java, only the main class uses `config`, `api.web` depends on no other project package | `ArchitectureTest` (ArchUnit) |
 | Scripts | Licence checker, release metadata, required-check drift, data findings | `scripts/test_*.py` |
 | Browser | The supplied dashboard works against the running backend | Manual headless-Chrome walk-through (see [FRONTEND_INTEGRATION.md](FRONTEND_INTEGRATION.md)) |
 

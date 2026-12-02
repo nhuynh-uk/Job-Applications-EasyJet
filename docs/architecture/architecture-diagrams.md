@@ -28,7 +28,8 @@ Every arrow points downwards and there are no cycles. `config` is the compositio
 binds the `app.*` properties and passes plain values (file paths, the maximum date range) to the
 beans it creates, so only the main class depends on it. `domain` and `domain.performance` use
 nothing but the JDK. `application` knows nothing about HTTP or files, `ingest` knows nothing
-about the API, and `api` never reads files or configuration. `ArchitectureTest` (ArchUnit) fails
+about the API, and `api` never reads files or configuration. `api.web` (the request-pipeline
+filter and interceptors) depends on no other project package. `ArchitectureTest` (ArchUnit) fails
 the build if any of these rules is broken.
 
 ```mermaid
