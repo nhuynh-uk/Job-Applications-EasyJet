@@ -11,7 +11,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 class ActuatorApiKeyFilterTest {
 
-	private final ActuatorApiKeyFilter filter = new ActuatorApiKeyFilter(new ApiKeyInterceptor(List.of("good-key")));
+	private final ActuatorApiKeyFilter filter = new ActuatorApiKeyFilter(new ApiKeyInterceptor(List.of("good-key")), "/actuator");
 
 	private MockHttpServletResponse call(String uri, String key) throws Exception {
 		MockHttpServletRequest request = new MockHttpServletRequest("GET", uri);
@@ -70,7 +70,7 @@ class ActuatorApiKeyFilterTest {
 
 	@Test
 	void doesNothingWhenNoKeysAreConfigured() throws Exception {
-		ActuatorApiKeyFilter open = new ActuatorApiKeyFilter(new ApiKeyInterceptor(List.of()));
+		ActuatorApiKeyFilter open = new ActuatorApiKeyFilter(new ApiKeyInterceptor(List.of()), "/actuator");
 		MockHttpServletResponse response = new MockHttpServletResponse();
 
 		open.doFilter(new MockHttpServletRequest("GET", "/actuator/metrics"), response, new MockFilterChain());
@@ -88,5 +88,37 @@ class ActuatorApiKeyFilterTest {
 		filter.doFilter(preflight, response, new MockFilterChain());
 
 		assertThat(response.getStatus()).isEqualTo(200);
+	}
+
+	@Test
+	void followsAMovedBasePathAndKeepsItsOwnHealthOpen() throws Exception {
+		ActuatorApiKeyFilter moved = new ActuatorApiKeyFilter(new ApiKeyInterceptor(List.of("good-key")), "/ops");
+
+		assertThat(statusFrom(moved, "/ops/metrics")).isEqualTo(401);
+		assertThat(statusFrom(moved, "/ops/health")).isEqualTo(200);
+		assertThat(statusFrom(moved, "/ops/health/liveness")).isEqualTo(200);
+		assertThat(statusFrom(moved, "/ops/healthz")).isEqualTo(401);
+	}
+
+	@Test
+	void anActuatorRootedAtSlashStillExemptsOnlyHealth() throws Exception {
+		ActuatorApiKeyFilter atRoot = new ActuatorApiKeyFilter(new ApiKeyInterceptor(List.of("good-key")), "/");
+
+		assertThat(statusFrom(atRoot, "/metrics")).isEqualTo(401);
+		assertThat(statusFrom(atRoot, "/health")).isEqualTo(200);
+	}
+
+	@Test
+	void aTrailingSlashOnTheBasePathIsIgnored() throws Exception {
+		ActuatorApiKeyFilter slash = new ActuatorApiKeyFilter(new ApiKeyInterceptor(List.of("good-key")), "/ops/");
+
+		assertThat(statusFrom(slash, "/ops/health")).isEqualTo(200);
+		assertThat(statusFrom(slash, "/ops/metrics")).isEqualTo(401);
+	}
+
+	private static int statusFrom(ActuatorApiKeyFilter target, String uri) throws Exception {
+		MockHttpServletResponse response = new MockHttpServletResponse();
+		target.doFilter(new MockHttpServletRequest("GET", uri), response, new MockFilterChain());
+		return response.getStatus();
 	}
 }

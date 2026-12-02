@@ -34,6 +34,7 @@ the clients already tracked.
 - Every response carries an `X-Request-Id`, which also appears in the logs and in error bodies.
 - `/actuator/health` is open for probes.
 - `/actuator/metrics` exposes request metrics and data-quality gauges (`turnperformance.*`). When API
-  keys are set, everything under `/actuator` except health needs the same `X-API-Key` as the API.
+  keys are set, everything under the actuator base path (`/actuator`, or whatever
+  `management.endpoints.web.base-path` says) except health needs the same `X-API-Key` as the API.
   Even so, in a deployment, serve actuator on an internal port with `management.server.port`; the key
   check does not apply on a separate management port, which should simply not be reachable publicly.

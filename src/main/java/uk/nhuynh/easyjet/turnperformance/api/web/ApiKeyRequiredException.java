@@ -7,7 +7,9 @@ public class ApiKeyRequiredException extends RuntimeException {
 
 	private static final long serialVersionUID = 1L;
 
+	public static final String MESSAGE = "A valid X-API-Key header is required.";
+
 	public ApiKeyRequiredException() {
-		super("A valid X-API-Key header is required.");
+		super(MESSAGE);
 	}
 }
